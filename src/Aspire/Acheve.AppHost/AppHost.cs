@@ -22,7 +22,10 @@ var keycloak = builder.AddKeycloak(Constants.Resources.Keycloak, port: Constants
     .WithDisplayOrder(620);
 
 // PostgreSQL server for the databases below. The volume keeps the data between runs.
+// Pinned to the latest 18.x patch (Aspire defaults to 18.6). Don't move to a new major version without migrating the
+// volume: PostgreSQL won't start on a data directory from an older major version.
 var postgres = builder.AddPostgres(Constants.Resources.Postgres)
+    .WithImageTag("18.7")
     .WithDataVolume()
     .WithIconName("Database")
     .WithDisplayOrder(610);
@@ -39,7 +42,7 @@ var stateHolderDatabase = postgres.AddDatabase(Constants.Resources.StateHolderDa
 // The volume keeps the telemetry between runs.
 // The grafana folder holds our dashboards and alert rules; Grafana loads them on every start.
 var grafanaPath = Path.Combine(builder.AppHostDirectory, "grafana");
-var lgtm = builder.AddContainer("lgtm", "grafana/otel-lgtm", "0.39.0")
+var lgtm = builder.AddContainer("lgtm", "grafana/otel-lgtm", "0.41.2")
     .WithHttpEndpoint(targetPort: 3000, name: "grafana")
     // Fixed host port so the external systems' AppHost can send its telemetry here too.
     .WithEndpoint(port: Constants.Telemetry.LgtmOtlpGrpcPort, targetPort: 4317, name: "otlp-grpc", scheme: "http")
@@ -70,7 +73,7 @@ var oncallAdminPassword = builder.AddParameter(
     new GenerateParameterDefault { MinLength = 32, Special = false },
     secret: true,
     persist: true);
-var lgtmOncall = builder.AddContainer("lgtm-oncall", "grafana/otel-lgtm", "0.39.0")
+var lgtmOncall = builder.AddContainer("lgtm-oncall", "grafana/otel-lgtm", "0.41.2")
     .WithHttpEndpoint(port: Constants.Telemetry.OncallGrafanaPort, targetPort: 3000, name: "grafana")
     .WithEndpoint(port: Constants.Telemetry.OncallOtlpGrpcPort, targetPort: 4317, name: "otlp-grpc", scheme: "http")
     .WithVolume("lgtm-oncall-data", "/data")
@@ -90,7 +93,7 @@ var lgtmOncall = builder.AddContainer("lgtm-oncall", "grafana/otel-lgtm", "0.39.
 // Every application service sends its telemetry to this collector, which sends a copy to the Aspire dashboard and another to LGTM.
 // The collector also scrapes the RabbitMQ metrics and sends them to LGTM, and a filtered copy of everything to the
 // on-call Grafana.
-builder.AddOpenTelemetryCollector("otel-collector", settings => settings.CollectorTag = "0.164.0")
+builder.AddOpenTelemetryCollector("otel-collector", settings => settings.CollectorTag = "0.166.0")
     .WithConfig(Path.Combine(builder.AppHostDirectory, "otel-collector.yaml"))
     .WithEnvironment("LGTM_OTLP_ENDPOINT", lgtm.GetEndpoint("otlp-grpc").Property(EndpointProperty.HostAndPort))
     .WithEnvironment("ONCALL_OTLP_ENDPOINT", lgtmOncall.GetEndpoint("otlp-grpc").Property(EndpointProperty.HostAndPort))
