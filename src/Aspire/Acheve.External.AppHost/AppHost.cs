@@ -10,7 +10,7 @@ var builder = DistributedApplication.CreateBuilder(args);
 // Every fake sends its telemetry to this collector, which sends a copy to this AppHost's dashboard and another
 // to the Grafana LGTM container that the application's AppHost runs. When that AppHost isn't running,
 // the collector logs export errors and the dashboard still gets everything.
-builder.AddOpenTelemetryCollector("otel-collector", settings => settings.CollectorTag = "0.164.0")
+builder.AddOpenTelemetryCollector("otel-collector", settings => settings.CollectorTag = "0.166.0")
     .WithConfig(Path.Combine(builder.AppHostDirectory, "otel-collector.yaml"))
     .WithEnvironment("LGTM_OTLP_ENDPOINT", "host.docker.internal:" + Constants.Telemetry.LgtmOtlpGrpcPort)
     .WithAppForwarding();
