@@ -18,7 +18,7 @@ namespace Acheve.Application.ProcessManager.Tests.Handlers
         public EstimationSagaTests()
         {
             _bus = new FakeBus();
-            _sut = SagaFixture.For(() => Sagas.Create(_bus));
+            _sut = Sagas.Fixture(() => Sagas.Create(_bus));
         }
 
         public void Dispose()
