@@ -226,7 +226,7 @@ dotnet_naming_style.underscore_camel_case.capitalization = camel_case
 dotnet_naming_style.pascal_case.capitalization = pascal_case
 dotnet_naming_style.camel_case.capitalization = camel_case
 
-# --- Code analysis (AnalysisMode=Recommended in Directory.build.props) ---
+# --- Code analysis (AnalysisMode=Recommended in Directory.Build.props) ---
 # Turned off because they don't fit an application (they target public library APIs) or because the fix would
 # change observable behaviour.
 # CA1848/CA1873: LoggerMessage delegates; a perf micro-optimisation that doesn't pay for the boilerplate here.

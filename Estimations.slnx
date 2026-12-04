@@ -38,6 +38,9 @@
     <Project Path="src/Tools/Acheve.Tools.TrafficGenerator/Acheve.Tools.TrafficGenerator.csproj" />
   </Folder>
   <Folder Name="/test/" />
+  <Folder Name="/test/Aspire/">
+    <Project Path="test/Aspire/Acheve.AppHost.Tests/Acheve.AppHost.Tests.csproj" />
+  </Folder>
   <Folder Name="/test/Common/">
     <Project Path="test/Common/Acheve.Common.Chaos.Tests/Acheve.Common.Chaos.Tests.csproj" />
     <Project Path="test/Common/Acheve.Common.Consumption.Tests/Acheve.Common.Consumption.Tests.csproj" />

@@ -128,12 +128,14 @@ The worst case, with every wait running out, lasts about 11 minutes. The **Stuck
 - Notification attempts are numbered, so the answer of an old attempt can't trigger a new one.
 - States only move forward: the StateHolder ignores an older state that arrives late.
 
-**Only we can report a result.** The callback URLs are signed (HMAC) over the case, the image, the expiry and the trace context. A wrong, reused, changed or expired URL gets `401` and sends no message. The notifications to the customer are signed too, with a key of their own (`CustomerCallbacks:SigningKeys:<customer id>`), so the customer can check they come from us and no customer can forge what another one receives. Outside Development a customer without a key is not notified (the attempt fails), and the service refuses to start with no keys at all.
+**Only we can report a result.** The callback URLs are signed (HMAC) over the case, the image, the expiry and the trace context. A wrong, changed or expired URL, or one used for another case or image, gets `401` and sends no message. The same URL sent again before it expires gets `202`, and the saga ignores the second result. The notifications to the customer are signed too, with a key of their own (`CustomerCallbacks:SigningKeys:<customer id>`), so the customer can check they come from us and no customer can forge what another one receives. Outside Development a customer without a key is not notified (the attempt fails), and the service refuses to start with no keys at all.
 
 **The read side is separate.** The ProcessManager publishes `EstimationStateChanged`; the StateHolder keeps the latest state for the Api. The ProcessManager doesn't know who listens. It also publishes `CaseCompleted` and `CaseFailed` for future subscribers (none today). The AppHost starts the ProcessManager after the StateHolder, because an event published before the first subscription is lost.
 
 ## Known limits
 
+- The data bus is a folder (`.data/databus`), so every service that reads or writes attachments must see the same one. Running them on separate machines or containers needs a shared volume or another data bus storage.
+- `/health` and `/alive` exist only in Development. Before enabling them elsewhere, see <https://aka.ms/dotnet/aspire/healthchecks>.
 - A repeated `Idempotency-Key` returns the first case even if the body is different; the body isn't compared.
 - A case whose first `EstimationStateChanged` ended in the error queue answers `404` until the message is moved back.
 - Renaming a message while messages are in flight breaks them: drain the queues and the `timeouts` table first.
