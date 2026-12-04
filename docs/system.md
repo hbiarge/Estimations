@@ -67,6 +67,10 @@ Two Aspire AppHosts start everything. [Acheve.AppHost](../src/Aspire/Acheve.AppH
 | External.Estimations | — | Accepts the analyses, waits 10 s, calls back with the estimation. |
 | External.Notifications | — | Plays one customer (one instance per customer in `Customers:Known`, ports 5020-5022): checks the signature and receives the notification (answers after a time per customer, `CustomerCallbacks:ProcessingSeconds`: acme 1 s, globex 3 s, initech 6 s). |
 
+## Health checks
+
+In Development every service answers `/alive` (the process responds) and `/health` (it can also work). `/health` adds a check of RabbitMQ to the application services, and of its database to the ProcessManager and the StateHolder ([Acheve.Common.Health](../src/Common/Acheve.Common.Health)), so the dashboard shows them unhealthy while a server can't be reached. `/alive` doesn't include them. The StateHolder doesn't answer either one before it has subscribed to `EstimationStateChanged`: the web server starts listening after the bus.
+
 ## Timeouts and limits
 
 Every wait in the system, in one place. The other docs link here instead of repeating the numbers.

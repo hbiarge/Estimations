@@ -1,6 +1,7 @@
 using Acheve.Application.ProcessManager;
 using Acheve.Application.ProcessManager.Handlers;
 using Acheve.Common.Consumption;
+using Acheve.Common.Health;
 using Acheve.Common.Messages;
 using Acheve.Common.Shared;
 using Npgsql;
@@ -13,6 +14,10 @@ using Rebus.Sagas.Idempotent;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+
+// /health fails while the broker or the database can't be reached.
+builder.AddRabbitMqHealthCheck();
+builder.AddPostgresHealthCheck(Constants.Resources.ProcessManagerDatabase);
 
 // Saga data and deferred messages live in PostgreSQL. Rebus creates the tables on startup.
 var databaseConnectionString = new NpgsqlConnectionStringBuilder(

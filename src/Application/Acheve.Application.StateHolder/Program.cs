@@ -2,6 +2,7 @@ using Acheve.Application.StateHolder;
 using Acheve.Application.StateHolder.Handlers;
 using Acheve.Application.StateHolder.Services;
 using Acheve.Common.Consumption;
+using Acheve.Common.Health;
 using Acheve.Common.Messages;
 using Acheve.Common.Shared;
 using Npgsql;
@@ -10,6 +11,10 @@ using Rebus.Config;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+
+// /health fails while the broker or the database can't be reached.
+builder.AddRabbitMqHealthCheck();
+builder.AddPostgresHealthCheck(Constants.Resources.StateHolderDatabase);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<State>();
@@ -42,6 +47,7 @@ builder.Services.AddRebus(configure => configure
         .Prefetch(Constants.Queues.Prefetch)),
     // The process manager publishes the state changes. Subscribing binds this queue to the event's topic in
     // RabbitMQ; the binding stays, but a change published before the first subscription goes nowhere.
+    // The web server starts listening after this, so /health doesn't answer before the subscription is made.
     onCreated: bus => bus.Subscribe<EstimationStateChanged>());
 
 // Pause and resume taking messages at run time (/consumption).

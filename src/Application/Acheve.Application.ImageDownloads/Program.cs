@@ -1,5 +1,6 @@
 using Acheve.Application.ImageDownloads.Handlers;
 using Acheve.Common.Consumption;
+using Acheve.Common.Health;
 using Acheve.Common.Messages;
 using Acheve.Common.Resilience;
 using Acheve.Common.Shared;
@@ -10,6 +11,9 @@ using Rebus.Routing.TypeBased;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+
+// /health fails while the broker can't be reached.
+builder.AddRabbitMqHealthCheck();
 
 // The image URLs come from the customer: the client can't reach our own network (OutboundAddressGuard).
 builder.Services.AddHttpClient("images")

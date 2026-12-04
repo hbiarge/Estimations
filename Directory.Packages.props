@@ -31,6 +31,8 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
     <!-- Acheve.Common.Chaos uses its chaos strategies (Simmy). Also pins the version Http.Resilience and Aspire bring. -->
     <PackageVersion Include="Polly.Core" Version="8.9.1" />
+    <!-- Acheve.Common.Health uses it. The version Rebus.RabbitMq brings. -->
+    <PackageVersion Include="RabbitMQ.Client" Version="7.3.0" />
     <PackageVersion Include="Rebus" Version="8.11.0" />
     <PackageVersion Include="Rebus.Diagnostics" Version="1.5.0" />
     <PackageVersion Include="Rebus.Events" Version="6.0.0" />

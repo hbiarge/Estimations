@@ -1,5 +1,6 @@
 using Acheve.Application.ExternalImageProcessor.Handlers;
 using Acheve.Common.Consumption;
+using Acheve.Common.Health;
 using Acheve.Common.Messages;
 using Acheve.Common.Resilience;
 using Acheve.Common.Shared;
@@ -10,6 +11,9 @@ using Rebus.Routing.TypeBased;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+
+// /health fails while the broker can't be reached.
+builder.AddRabbitMqHealthCheck();
 
 builder.Services.AddHttpClient("process", client =>
         client.BaseAddress = new Uri($"https+http://{Constants.Resources.ExternalImageProcess}"))
