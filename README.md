@@ -104,3 +104,23 @@ Send an `Idempotency-Key` header with the POST to make it safe to repeat: the sa
 ```bash
 dotnet test --solution Estimations.slnx
 ```
+
+The tests of the StateHolder's store need a PostgreSQL server and are skipped without one. To run them, start a temporary server:
+
+```bash
+docker run --rm -d --name estimations-test-postgres -p 127.0.0.1:5433:5432 -e POSTGRES_PASSWORD=local-test postgres:18.7
+```
+
+Then run the tests with its connection string. Each test creates a database of its own and drops it afterwards.
+
+```bash
+ESTIMATIONS_TEST_POSTGRES="Host=127.0.0.1;Port=5433;Username=postgres;Password=local-test" dotnet test --solution Estimations.slnx
+```
+
+When you are done, remove the server:
+
+```bash
+docker rm -f estimations-test-postgres
+```
+
+CI starts its own server, and these tests fail there if it is missing.
