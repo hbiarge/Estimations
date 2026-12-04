@@ -58,6 +58,9 @@
   <Folder Name="/test/Application/">
     <Project Path="test/Application/Acheve.Application.Api.Tests/Acheve.Application.Api.Tests.csproj" />
     <Project Path="test/Application/Acheve.Application.CallbackNotifier.Tests/Acheve.Application.CallbackNotifier.Tests.csproj" />
+    <Project Path="test/Application/Acheve.Application.EstimationProcessor.Tests/Acheve.Application.EstimationProcessor.Tests.csproj" />
+    <Project Path="test/Application/Acheve.Application.ExternalImageProcessor.Tests/Acheve.Application.ExternalImageProcessor.Tests.csproj" />
+    <Project Path="test/Application/Acheve.Application.ImageDownloads.Tests/Acheve.Application.ImageDownloads.Tests.csproj" />
     <Project Path="test/Application/Acheve.Application.ProcessManager.Tests/Acheve.Application.ProcessManager.Tests.csproj" />
     <Project Path="test/Application/Acheve.Application.StateHolder.Tests/Acheve.Application.StateHolder.Tests.csproj" />
   </Folder>
