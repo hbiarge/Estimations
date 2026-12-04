@@ -33,7 +33,7 @@ builder.Services.AddAuthentication()
 builder.Services.AddAuthorization();
 
 // Checks the data annotations on the request models and answers 400 when they fail.
-builder.Services.AddValidation();
+builder.Services.AddApiValidation();
 
 // Signs and checks the callback URLs given to the external systems.
 builder.Services.AddSingleton(CallbackSigner.FromConfiguration(builder.Configuration));

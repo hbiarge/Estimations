@@ -79,7 +79,7 @@ A worker can stop **consuming**: it takes no more messages from its queue while 
 - Aspire dashboard: **Commands** → **Consumption: pause** or **Consumption: resume**.
 - HTTP on each worker: `GET /consumption` (`running` or `paused`), `POST /consumption/pause`, `POST /consumption/resume`.
 
-A pause sets Rebus's workers to 0 and waits for the messages being handled to finish. A pause sent while the worker is still starting is refused (`409`) and changes nothing: send it again a moment later.
+A pause sets Rebus's workers to 0 and waits for the messages being handled to finish. A caller that gives up waiting doesn't cancel it: the pause still completes, and a resume sent meanwhile runs after it. A pause sent while the worker is still starting is refused (`409`) and changes nothing: send it again a moment later.
 
 **What to expect while paused:**
 
