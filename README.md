@@ -93,7 +93,7 @@ Send an `Idempotency-Key` header with the POST to make it safe to repeat: the sa
 | [src/Aspire](src/Aspire) | The two AppHosts, the service defaults (OpenTelemetry, health checks) and the dashboard commands for chaos, resilience and consumption. The Grafana dashboards and alert rules live in [Acheve.AppHost/grafana](src/Aspire/Acheve.AppHost/grafana). |
 | [src/Application](src/Application) | The seven application services: Api, ProcessManager, StateHolder, ImageDownloads, ExternalImageProcessor, EstimationProcessor and CallbackNotifier. |
 | [src/External](src/External) | The fake external systems (images, image processing, estimations and one notification endpoint per customer). |
-| [src/Common](src/Common) | The shared messages, constants and signing code, and the chaos, resilience and consumption libraries. |
+| [src/Common](src/Common) | The shared messages, constants and signing code, and the chaos, resilience, consumption and health check libraries. |
 | [src/Tools](src/Tools) | The traffic generator and the chaos monkey. |
 | [src/Protos](src/Protos) | The gRPC contract of the state query. |
 | [test](test) | The tests, in folders that mirror `src`. |

@@ -1,6 +1,7 @@
 using Acheve.Application.CallbackNotifier;
 using Acheve.Application.CallbackNotifier.Handlers;
 using Acheve.Common.Consumption;
+using Acheve.Common.Health;
 using Acheve.Common.Messages;
 using Acheve.Common.Resilience;
 using Acheve.Common.Shared;
@@ -11,6 +12,9 @@ using Rebus.Routing.TypeBased;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+
+// /health fails while the broker can't be reached.
+builder.AddRabbitMqHealthCheck();
 
 // The customer's callback URL; in this sample it is always the fake notifications system.
 // The URL comes from the customer: the client can't reach our own network (OutboundAddressGuard).

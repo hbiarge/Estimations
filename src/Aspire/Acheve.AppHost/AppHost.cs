@@ -140,6 +140,7 @@ var stateHolder = AddWorkerService("Application", "Acheve.Application.StateHolde
     .WithDisplayOrder(890);
 
 var api = AddService("Application", "Acheve.Application.Api", Constants.Resources.Api)
+    .WithHttpHealthCheck("/health")
     .WithCallbackSigningKey()
     .WithIconName("Globe")
     .WithDisplayOrder(900)

@@ -3,6 +3,7 @@ using Acheve.Application.Api.Features.Estimations;
 using Acheve.Application.Api.Features.ImageAnalysisCallback;
 using Acheve.Application.Api.Infrastructure;
 using Acheve.Common.Chaos;
+using Acheve.Common.Health;
 using Acheve.Common.Messages;
 using Acheve.Common.Shared;
 using Grpc.Core;
@@ -17,6 +18,9 @@ using StateHolder;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+
+// /health fails while the broker can't be reached.
+builder.AddRabbitMqHealthCheck();
 
 builder.Services.AddAuthentication()
     .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
