@@ -36,7 +36,7 @@ namespace Acheve.Application.ProcessManager.Tests.Handlers
             _stateDuration = Collector<double>("estimations.case.state.duration");
             _images = Collector<long>("estimations.images.finished");
 
-            _sut = SagaFixture.For(() => Sagas.Create(_bus, _metrics, _time));
+            _sut = Sagas.Fixture(() => Sagas.Create(_bus, _metrics, _time));
         }
 
         public void Dispose()
@@ -266,7 +266,7 @@ namespace Acheve.Application.ProcessManager.Tests.Handlers
         public void Handler_that_fails_and_is_retried_counts_the_case_once()
         {
             var failingTime = new FailingOnceTimeProvider(failOnCall: 2);
-            using var sut = SagaFixture.For(() => Sagas.Create(_bus, _metrics, failingTime));
+            using var sut = Sagas.Fixture(() => Sagas.Create(_bus, _metrics, failingTime));
 
             // The first attempt registers the "case started" metric and then fails. The second delivery is the retry.
             sut.Deliver(RequestEstimation(imageCount: 1));

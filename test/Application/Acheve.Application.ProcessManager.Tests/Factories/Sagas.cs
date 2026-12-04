@@ -1,10 +1,14 @@
-using System.Diagnostics.Metrics;
 using Acheve.Application.ProcessManager.Handlers;
 using Acheve.Common.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Rebus.Activation;
+using Rebus.Backoff;
 using Rebus.Bus;
+using Rebus.Config;
+using Rebus.TestHelpers;
+using System.Diagnostics.Metrics;
 
 namespace Acheve.Application.ProcessManager.Tests.Factories
 {
@@ -25,6 +29,19 @@ namespace Acheve.Application.ProcessManager.Tests.Factories
                 metrics ?? new EstimationMetrics(CreateMeterFactory(), Customers),
                 timeProvider ?? TimeProvider.System,
                 logger ?? new NullLogger<EstimationSaga>());
+
+        /// <summary>
+        /// A saga fixture whose bus looks for the next message every millisecond. With Rebus's default, an idle worker
+        /// sleeps up to a few hundred milliseconds, and every message a test delivers waits for it to wake up.
+        /// </summary>
+        public static SagaFixture<EstimationSaga> Fixture(Func<EstimationSaga> create) =>
+            SagaFixture.For<EstimationSaga>(() =>
+            {
+                var activator = new BuiltinHandlerActivator();
+                activator.Register(create);
+
+                return Configure.With(activator).Options(o => o.SetBackoffTimes(TimeSpan.FromMilliseconds(1)));
+            });
 
         public static IMeterFactory CreateMeterFactory() =>
             new ServiceCollection()
