@@ -16,6 +16,20 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      # For the tests of the state holder's store. The image the AppHost uses.
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        # Over TCP: the server that initializes the data directory only listens on the socket.
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v5
 
@@ -27,4 +41,6 @@ jobs:
         run: dotnet build Estimations.slnx --configuration Release
 
       - name: Test
+        env:
+          ESTIMATIONS_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Username=postgres;Password=ci-only
         run: dotnet test --solution Estimations.slnx --configuration Release --no-build
