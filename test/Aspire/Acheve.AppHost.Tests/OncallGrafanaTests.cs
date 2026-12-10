@@ -22,6 +22,18 @@ namespace Acheve.AppHost.Tests
             FileNames(dashboards).ShouldBe(expected);
         }
 
+        // A failed scrape still reports under the job's name, so only up == 0 says that Keycloak or RabbitMQ is down.
+        [Fact]
+        public void Service_down_catches_a_failed_scrape_in_both_Grafanas()
+        {
+            var (_, oncall) = OncallGrafana.Prepare(Originals, _temp);
+
+            foreach (var path in new[] { Path.Combine(Originals, "provisioning", "alerting.yaml"), oncall })
+            {
+                File.ReadAllText(path).ShouldContain("up{job=~\"rabbitmq.*|keycloak\"} == 0");
+            }
+        }
+
         [Fact]
         public void Leaves_no_half_rewritten_template_in_the_alert_rules()
         {

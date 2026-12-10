@@ -94,7 +94,7 @@ The external systems don't join our traces, so the dashboards name them from our
 | --- | --- | --- |
 | Messages in the error queue | Any message in the Rebus `error` queue for 1 minute | critical |
 | Queue backlog | More than 50 messages waiting in one queue for 5 minutes | warning |
-| Service down | A service sent no telemetry for 2 minutes, the RabbitMQ scrape fails, or a service is in the `down` chaos scenario | critical |
+| Service down | A service sent no telemetry for 2 minutes, the RabbitMQ or Keycloak scrape fails, or a service is in the `down` chaos scenario | critical |
 | Api 5xx ratio | More than 5% of Api requests fail with 5xx for 5 minutes | warning |
 | External system failing | More than 20% of the calls to one external system fail for 5 minutes | warning |
 | Rejected callbacks | The Api refused a callback with a 4xx in the last 5 minutes | warning |
