@@ -1,7 +1,7 @@
 # OpenTelemetry Collector used in local development.
 # Every service sends its telemetry here, and the collector sends a copy to the Aspire dashboard
 # and another to the Grafana LGTM container (Tempo, Loki and Prometheus).
-# It also scrapes the RabbitMQ Prometheus endpoint and sends those metrics to LGTM only.
+# It also scrapes the Prometheus endpoints of RabbitMQ and Keycloak and sends those metrics to both Grafanas.
 # The AppHost sets the endpoints, the API key and the receiver ports through environment variables and arguments.
 
 receivers:
@@ -28,6 +28,18 @@ receivers:
             family: [queue_coarse_metrics, queue_consumer_count]
           static_configs:
             - targets: ["${env:RABBITMQ_PROMETHEUS_ENDPOINT}"]
+  # Logins per customer, HTTP, JVM and database pool, from Keycloak's management port.
+  prometheus/keycloak:
+    config:
+      scrape_configs:
+        - job_name: keycloak
+          scrape_interval: 15s
+          scheme: https
+          tls_config:
+            # The ASP.NET Core development certificate, which the collector's scraper does not trust.
+            insecure_skip_verify: true
+          static_configs:
+            - targets: ["${env:KEYCLOAK_METRICS_ENDPOINT}"]
 
 processors:
   batch:
@@ -118,6 +130,10 @@ service:
       receivers: [prometheus/rabbitmq]
       processors: [batch]
       exporters: [otlp_grpc/lgtm]
+    metrics/keycloak:
+      receivers: [prometheus/keycloak]
+      processors: [batch]
+      exporters: [otlp_grpc/lgtm]
     logs:
       receivers: [otlp]
       processors: [filter/dotnet-cli, batch]
@@ -138,5 +154,10 @@ service:
     # The broker is ours: its scraped metrics have no service.namespace, so they skip the application filter.
     metrics/rabbitmq-oncall:
       receivers: [prometheus/rabbitmq]
+      processors: [batch]
+      exporters: [otlp_grpc/oncall]
+    # Keycloak is part of the system too.
+    metrics/keycloak-oncall:
+      receivers: [prometheus/keycloak]
       processors: [batch]
       exporters: [otlp_grpc/oncall]
