@@ -78,6 +78,9 @@ namespace Microsoft.Extensions.Hosting
                     .AddMeter("Polly"))
                 .WithTracing(tracing => tracing
                     .AddSource(builder.Environment.ApplicationName)
+                    // The gRPC client's span, parent of its HTTP request. Without it that request hangs
+                    // apart from the rest of the trace.
+                    .AddSource("Grpc.Net.Client")
                     .AddAspNetCoreInstrumentation(options =>
                         // Don't trace health check requests
                         options.Filter = context =>
