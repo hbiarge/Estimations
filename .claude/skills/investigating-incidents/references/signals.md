@@ -60,6 +60,7 @@ Worth searching:
 | `estimations-messaging` | Are messages flowing or piling up? |
 | `estimations-edges` | Is it us or them? Calls, failures and latency per external system |
 | `estimations-runtime` | Is one process sick? CPU, memory, exceptions, GC, thread pool |
+| `estimations-keycloak` | Can customers get a token? Logins and failures per customer |
 
 ## Alerts
 
