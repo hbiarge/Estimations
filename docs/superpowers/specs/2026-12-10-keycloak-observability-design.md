@@ -9,13 +9,13 @@ Material for the talks: telemetry from something we didn't write, in the same Gr
 ## Goals
 
 - The collector scrapes Keycloak's Prometheus metrics, and Tempo receives its traces.
-- An **Identity** section in the "Edges and dependencies" dashboard: logins by customer, failed logins by customer and error, token endpoint latency (p95).
+- A new **Estimations / Keycloak** dashboard; the existing dashboards stay as they are.
 - The same data in the on-call Grafana, as with RabbitMQ.
 - A short mention in talks I1, M5 and M1, and the Keycloak row in `docs/observability.md`.
 
 ## Non-goals and anti-goals
 
-- No alerts, no new dashboard, no Keycloak logs, no JVM or database panels.
+- No alerts, no Keycloak logs, no changes to existing dashboards.
 - No experimental Keycloak features (so no OTLP metrics export).
 - Must not break the E5 blindfold: the on-call Grafana still shows nothing about chaos or the tools.
 
@@ -33,6 +33,17 @@ Material for the talks: telemetry from something we didn't write, in the same Gr
 - **Collector:** a `prometheus/keycloak` receiver for `/metrics` on the management port, sent to both Grafanas, like the RabbitMQ pipelines. Keycloak serves HTTPS with the development certificate.
 - **On-call copy:** the application filter drops traces without `service.namespace = application`, so Keycloak's traces need that attribute (or an equivalent way through the filter).
 
+## The dashboard
+
+| Row | Panels |
+| --- | --- |
+| Logins | Logins by customer · Failed logins by customer and error |
+| Requests | Token endpoint latency (p95) · Requests by status |
+| Health (builder's addition, not asked for) | JVM memory · Database connections |
+| Traces | Recent Keycloak traces, to open one on stage |
+
+It lives with the others in `grafana/dashboards`, so the on-call Grafana gets it too.
+
 ## What traces will show
 
 - Keycloak's spans join a .NET trace when the traffic generator renews a token, and when the Api first reads Keycloak's metadata. Token requests from `requests.http` are traces of their own.
@@ -40,7 +51,7 @@ Material for the talks: telemetry from something we didn't write, in the same Gr
 
 ## Checks
 
-- With both AppHosts running: the three panels have data, a wrong secret appears as a failed login, and Tempo has a trace with a Keycloak span under a .NET span.
+- With both AppHosts running: the dashboard's panels have data, a wrong secret appears as a failed login, and Tempo has a trace with a Keycloak span under a .NET span.
 - The existing tests pass, including `OncallGrafanaTests`.
 
 ## Left to the builder
