@@ -1,4 +1,4 @@
-// WithDisplayOrder is experimental in Aspire 17.
+// WithTags is experimental in Aspire 17.
 #pragma warning disable ASPIRERESOURCETRAITS001
 
 using Acheve.Common.Shared;
@@ -9,16 +9,16 @@ var builder = DistributedApplication.CreateBuilder(args);
 // Message broker used by Rebus. The dashboard links to the RabbitMQ management UI.
 // The image also serves Prometheus metrics (queue depths, rates) on port 15692; the collector scrapes them.
 var messaging = builder.AddRabbitMQ(Constants.Resources.Messaging)
+    .WithTags(Tags.Infra)
     .WithManagementPlugin()
-    .WithEndpoint(targetPort: 15692, name: "prometheus", scheme: "http")
-    .WithIconName("Mail")
-    .WithDisplayOrder(630);
+    .WithEndpoint(targetPort: 15692, name: "prometheus", scheme: "http");
 
 // Identity provider for the customers: Keycloak with the "estimations" realm (src/Aspire/Acheve.AppHost/keycloak),
 // which has one service-account client per customer. The Api validates the tokens it issues.
 // It serves Prometheus metrics (logins per customer among them) on its management port, which the collector scrapes,
 // and sends its traces to the collector.
 var keycloak = builder.AddKeycloak(Constants.Resources.Keycloak, port: Constants.Identity.Port)
+    .WithTags(Tags.Infra)
     .WithRealmImport("./keycloak")
     .WithEnvironment("KC_METRICS_ENABLED", "true")
     // A counter per user event (logins, failed logins), with the client, so each customer has its own.
@@ -29,32 +29,30 @@ var keycloak = builder.AddKeycloak(Constants.Resources.Keycloak, port: Constants
     // Part of the application, so its traces also reach the on-call Grafana (see otel-collector.yaml).
     .WithEnvironment("KC_TELEMETRY_RESOURCE_ATTRIBUTES", "service.namespace=application")
     // Java doesn't read SSL_CERT_DIR: trust the development certificate of the collector's endpoint.
-    .WithEnvironment("KC_TRUSTSTORE_PATHS", "/usr/lib/ssl/aspire/cert.pem")
-    .WithIconName("LockClosed")
-    .WithDisplayOrder(620);
+    .WithEnvironment("KC_TRUSTSTORE_PATHS", "/usr/lib/ssl/aspire/cert.pem");
 
 // PostgreSQL server for the databases below. The volume keeps the data between runs.
 // Pinned to the latest 18.x patch (Aspire defaults to 18.6). Don't move to a new major version without migrating the
 // volume: PostgreSQL won't start on a data directory from an older major version.
 var postgres = builder.AddPostgres(Constants.Resources.Postgres)
+    .WithTags(Tags.Infra)
     .WithImageTag("18.7")
-    .WithDataVolume()
-    .WithIconName("Database")
-    .WithDisplayOrder(610);
+    .WithDataVolume();
 
 // The process manager's saga data and deferred messages.
 var processManagerDatabase = postgres.AddDatabase(Constants.Resources.ProcessManagerDatabase)
-    .WithDisplayOrder(600);
+    .WithTags(Tags.Infra);
 
 // The state holder's copy of every case's state, so a restart doesn't forget the cases.
 var stateHolderDatabase = postgres.AddDatabase(Constants.Resources.StateHolderDatabase)
-    .WithDisplayOrder(599);
+    .WithTags(Tags.Infra);
 
 // Observability: Grafana with Tempo (traces), Loki (logs) and Prometheus (metrics) in one container.
 // The volume keeps the telemetry between runs.
 // The grafana folder holds our dashboards and alert rules; Grafana loads them on every start.
 var grafanaPath = Path.Combine(builder.AppHostDirectory, "grafana");
 var lgtm = builder.AddContainer("lgtm", "grafana/otel-lgtm", "0.41.2")
+    .WithTags(Tags.Infra)
     .WithHttpEndpoint(targetPort: 3000, name: "grafana")
     // Fixed host port so the external systems' AppHost can send its telemetry here too.
     .WithEndpoint(port: Constants.Telemetry.LgtmOtlpGrpcPort, targetPort: 4317, name: "otlp-grpc", scheme: "http")
@@ -68,9 +66,7 @@ var lgtm = builder.AddContainer("lgtm", "grafana/otel-lgtm", "0.41.2")
         Path.Combine(grafanaPath, "provisioning", "alerting.yaml"),
         "/otel-lgtm/grafana/conf/provisioning/alerting/estimations.yaml",
         isReadOnly: true)
-    .WithUrlForEndpoint("grafana", url => url.DisplayText = "Grafana")
-    .WithIconName("DataTrending")
-    .WithDisplayOrder(520);
+    .WithUrlForEndpoint("grafana", url => url.DisplayText = "Grafana");
 
 // The on-call Grafana: the same dashboards (except Chaos run) and alerts, fed by the collector with only what a real
 // team would see: our own services, without the injected faults, the tools or the external systems' insides.
@@ -84,8 +80,10 @@ var oncallAdminPassword = builder.AddParameter(
     "oncall-grafana-admin-password",
     new GenerateParameterDefault { MinLength = 32, Special = false },
     secret: true,
-    persist: true);
+    persist: true)
+    .WithTags(Tags.Infra);
 var lgtmOncall = builder.AddContainer("lgtm-oncall", "grafana/otel-lgtm", "0.41.2")
+    .WithTags(Tags.Infra)
     .WithHttpEndpoint(port: Constants.Telemetry.OncallGrafanaPort, targetPort: 3000, name: "grafana")
     .WithEndpoint(port: Constants.Telemetry.OncallOtlpGrpcPort, targetPort: 4317, name: "otlp-grpc", scheme: "http")
     .WithVolume("lgtm-oncall-data", "/data")
@@ -98,22 +96,19 @@ var lgtmOncall = builder.AddContainer("lgtm-oncall", "grafana/otel-lgtm", "0.41.
     .WithBindMount(oncallGrafana.Alerting, "/otel-lgtm/grafana/conf/provisioning/alerting/estimations.yaml", isReadOnly: true)
     // Every dashboard but Chaos run, which shows the injected faults: the answer to every incident.
     .WithBindMount(oncallGrafana.Dashboards, "/otel-lgtm/estimations-dashboards", isReadOnly: true)
-    .WithUrlForEndpoint("grafana", url => url.DisplayText = "Grafana (on-call)")
-    .WithIconName("Pulse")
-    .WithDisplayOrder(510);
+    .WithUrlForEndpoint("grafana", url => url.DisplayText = "Grafana (on-call)");
 
 // Every application service sends its telemetry to this collector, which sends a copy to the Aspire dashboard and another to LGTM.
 // The collector also scrapes the RabbitMQ and Keycloak metrics and sends them to LGTM, and a filtered copy of
 // everything to the on-call Grafana.
 var collector = builder.AddOpenTelemetryCollector("otel-collector", settings => settings.CollectorTag = "0.166.0")
+    .WithTags(Tags.Infra)
     .WithConfig(Path.Combine(builder.AppHostDirectory, "otel-collector.yaml"))
     .WithEnvironment("LGTM_OTLP_ENDPOINT", lgtm.GetEndpoint("otlp-grpc").Property(EndpointProperty.HostAndPort))
     .WithEnvironment("ONCALL_OTLP_ENDPOINT", lgtmOncall.GetEndpoint("otlp-grpc").Property(EndpointProperty.HostAndPort))
     .WithEnvironment("RABBITMQ_PROMETHEUS_ENDPOINT", messaging.GetEndpoint("prometheus").Property(EndpointProperty.HostAndPort))
     .WithEnvironment("KEYCLOAK_METRICS_ENDPOINT", keycloak.GetEndpoint("management").Property(EndpointProperty.HostAndPort))
     .WithAppForwarding()
-    .WithIconName("Filter")
-    .WithDisplayOrder(500)
     // Not WaitFor(lgtmOncall): if the on-call Grafana can't start (port 3300 taken), the main telemetry must still flow.
     // The on-call exporter queues and retries until it's up.
     .WaitFor(lgtm);
@@ -131,9 +126,8 @@ var callbackSigningKey = builder.AddParameter(
     Constants.Callbacks.SigningKeyParameter,
     new GenerateParameterDefault { MinLength = 32, Special = false },
     secret: true,
-    persist: true);
-
-var externalSystemCount = 0;
+    persist: true)
+    .WithTags(Tags.Application);
 
 // External systems the application talks to. The fakes run in their own AppHost (Acheve.External.AppHost),
 // so here they are only URLs, from the ExternalSystems section of the settings. The application doesn't wait
@@ -151,15 +145,11 @@ var externalNotifications = customers
 // Application services
 var stateHolder = AddWorkerService("Application", "Acheve.Application.StateHolder", Constants.Resources.StateHolder)
     .WithReference(stateHolderDatabase)
-    .WaitFor(stateHolderDatabase)
-    .WithIconName("Archive")
-    .WithDisplayOrder(890);
+    .WaitFor(stateHolderDatabase);
 
 var api = AddService("Application", "Acheve.Application.Api", Constants.Resources.Api)
     .WithHttpHealthCheck("/health")
     .WithCallbackSigningKey()
-    .WithIconName("Globe")
-    .WithDisplayOrder(900)
     // Chaos on our side of the external systems' callbacks (the Api's /callbacks endpoints).
     .WithChaosCommands(Constants.Chaos.RequestScenarios)
     .WithEnvironment("Authentication__Authority", Constants.Identity.Authority)
@@ -171,8 +161,6 @@ var api = AddService("Application", "Acheve.Application.Api", Constants.Resource
 var processManager = AddWorkerService("Application", "Acheve.Application.ProcessManager", Constants.Resources.ProcessManager)
     .WithReference(processManagerDatabase)
     .WaitFor(processManagerDatabase)
-    .WithIconName("Flowchart")
-    .WithDisplayOrder(880)
     // Customers with their own metric label; any other customer is recorded as "other" (see CustomerLabels).
     .WithKnownCustomers(customers)
     // The StateHolder subscribes to the state changes at startup; published before that, they would be lost.
@@ -181,33 +169,26 @@ var processManager = AddWorkerService("Application", "Acheve.Application.Process
 // The services that call the external systems. Their HttpClient's resilience profile (retries, hedging,
 // circuit breaker, timeouts) can be switched at run time from the dashboard (Resilience: <profile>).
 var imageDownloads = AddCallerService("Application", "Acheve.Application.ImageDownloads", Constants.Resources.ImageDownloads)
-    .WithReference(externalImages)
-    .WithIconName("ArrowDownload")
-    .WithDisplayOrder(870);
+    .WithReference(externalImages);
 
 var imageProcessor = AddCallerService("Application", "Acheve.Application.ExternalImageProcessor", Constants.Resources.ExternalImageProcessor)
     .WithCallbackSigningKey()
     .WithReference(externalImageProcess)
-    .WithIconName("Image")
-    .WithDisplayOrder(860)
     .WithReference(api); // Sends the Api URL as the callback URL
 
 var estimationProcessor = AddCallerService("Application", "Acheve.Application.EstimationProcessor", Constants.Resources.EstimationProcessor)
     .WithCallbackSigningKey()
     .WithReference(externalEstimations)
-    .WithIconName("Calculator")
-    .WithDisplayOrder(850)
     .WithReference(api); // Sends the Api URL as the callback URL
 
 var callbackNotifier = AddCallerService("Application", "Acheve.Application.CallbackNotifier", Constants.Resources.CallbackNotifier)
-    .WithReferences(externalNotifications)
-    .WithIconName("Megaphone")
-    .WithDisplayOrder(840);
+    .WithReferences(externalNotifications);
 
 // Tools: the traffic generator plays many customers, asking for estimations over time and following each case.
 // It doesn't start with the AppHost: press Start on it in the dashboard. Rate and pattern are in its appsettings.json.
 var imagesUrl = ExternalSystemUrl(Constants.Resources.ExternalImages);
 builder.AddDotnetProject(Constants.Resources.TrafficGenerator, ProjectPath("Tools", "Acheve.Tools.TrafficGenerator"))
+    .WithTags(Tags.Tools)
     .WithReference(api)
     .WaitFor(api)
     .WaitFor(keycloak)
@@ -221,15 +202,14 @@ builder.AddDotnetProject(Constants.Resources.TrafficGenerator, ProjectPath("Tool
     .WithEnvironment("Traffic__ImageUrls__1", $"{imagesUrl}images/image02.jpg")
     .WithEnvironment("Traffic__BrokenImageUrl", $"{imagesUrl}images/missing.jpg")
     .WithEnvironment(Constants.Telemetry.ServiceNamespaceKey.Replace(":", "__"), Constants.Telemetry.ToolsNamespace)
-    .WithExplicitStart()
-    .WithIconName("Play")
-    .WithDisplayOrder(810);
+    .WithExplicitStart();
 
 // The chaos monkey runs strategies: steps (in its appsettings.json) that switch the chaos scenarios of the Api and the
 // fake external systems and the resilience profiles of the services that call them. It starts idle: run a strategy
 // from its commands (Strategy: <name>), ideally with the traffic generator running. When a strategy ends or is
 // stopped, every service goes back to healthy, standard and running.
 builder.AddDotnetProject(Constants.Resources.ChaosMonkey, ProjectPath("Tools", "Acheve.Tools.ChaosMonkey"))
+    .WithTags(Tags.Tools)
     .WithReference(api)
     .WithReference(externalImages)
     .WithReference(externalImageProcess)
@@ -244,9 +224,7 @@ builder.AddDotnetProject(Constants.Resources.ChaosMonkey, ProjectPath("Tools", "
     .WithReference(stateHolder)
     .WithEnvironment(Constants.Telemetry.ServiceNamespaceKey.Replace(":", "__"), Constants.Telemetry.ToolsNamespace)
     .WithHttpHealthCheck("/health")
-    .WithStrategyCommands()
-    .WithIconName("Bug")
-    .WithDisplayOrder(800);
+    .WithStrategyCommands();
 
 builder.Build().Run();
 
@@ -256,6 +234,7 @@ string ProjectPath(string group, string project) => $"../../{group}/{project}/{p
 
 IResourceBuilder<DotnetProjectResource> AddService(string group, string project, string name) =>
     builder.AddDotnetProject(name, ProjectPath(group, project))
+        .WithTags(Tags.Application)
         .WithReference(messaging)
         .WaitFor(messaging)
         .WithEnvironment(Constants.Storage.RootPathKey.Replace(":", "__"), storagePath)
@@ -275,8 +254,7 @@ IResourceBuilder<DotnetProjectResource> AddCallerService(string group, string pr
 IResourceBuilder<ExternalServiceResource> AddExternalSystem(string name) =>
     builder.AddExternalService(name, ExternalSystemUrl(name))
         .WithHttpHealthCheck("/health")
-        .WithIconName("Cloud")
-        .WithDisplayOrder(700 - externalSystemCount++);
+        .WithTags(Tags.External);
 
 // From the ExternalSystems settings, ending in a slash.
 string ExternalSystemUrl(string name) =>
