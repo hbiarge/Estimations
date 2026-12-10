@@ -60,6 +60,7 @@ Worth searching:
 | `estimations-messaging` | Are messages flowing or piling up? |
 | `estimations-edges` | Is it us or them? Calls, failures and latency per external system |
 | `estimations-runtime` | Is one process sick? CPU, memory, exceptions, GC, thread pool |
+| `estimations-keycloak` | Can customers get a token? Logins and failures per customer |
 
 ## Alerts
 
@@ -67,7 +68,7 @@ Worth searching:
 | --- | --- |
 | Messages in the error queue | Any message in the `error` queue for 1 minute |
 | Queue backlog | More than 50 messages waiting in one queue for 5 minutes |
-| Service down | A service sent no telemetry for 2 minutes, or the RabbitMQ scrape fails |
+| Service down | A service sent no telemetry for 2 minutes, or the RabbitMQ or Keycloak scrape fails |
 | Api 5xx ratio | More than 5% of Api requests fail with 5xx for 5 minutes |
 | External system failing | More than 20% of the calls to one external system fail for 5 minutes |
 | Rejected callbacks | The Api refused a callback with a 4xx in the last 5 minutes |

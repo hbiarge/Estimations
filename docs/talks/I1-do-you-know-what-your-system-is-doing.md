@@ -87,10 +87,10 @@ Key points:
 
 **Show:** [otel-collector.yaml](../../src/Aspire/Acheve.AppHost/otel-collector.yaml)
 
-- One OTLP receiver, two exporters: a copy to the Aspire dashboard, a copy to Grafana LGTM (pipelines at lines 108-123).
-- A second receiver that **scrapes** RabbitMQ's Prometheus endpoint (lines 15-30): telemetry from something you don't own, in the same backend.
-- A `filter` processor that drops the .NET SDK's own `dotnet-cli` telemetry (lines 36-46): the collector is where you remove noise without touching the code.
-- A third, **filtered** copy for an on-call Grafana (lines 48-88 and the `*/oncall` pipelines, lines 125-142): only the `application` namespace, without the chaos metrics, logs and `chaos.injected` tag. Same apps, same SDK, a different view per backend, decided in YAML. One sentence and a pointer to talk [E5](E5-an-agent-on-call.md); see [observability.md](../observability.md#on-call-grafana).
+- One OTLP receiver, two exporters: a copy to the Aspire dashboard, a copy to Grafana LGTM (pipelines at lines 120-140).
+- Two more receivers that **scrape** the Prometheus endpoints of RabbitMQ (lines 15-30) and Keycloak (lines 31-42): telemetry from something you didn't write, in the same backend. Keycloak also sends traces over OTLP, with configuration only; the **Keycloak** dashboard shows both.
+- A `filter` processor that drops the .NET SDK's own `dotnet-cli` telemetry (lines 48-58): the collector is where you remove noise without touching the code.
+- A third, **filtered** copy for an on-call Grafana (lines 60-100 and the `*/oncall` pipelines, lines 141-163): only the `application` namespace, without the chaos metrics, logs and `chaos.injected` tag. Same apps, same SDK, a different view per backend, decided in YAML. One sentence and a pointer to talk [E5](E5-an-agent-on-call.md); see [observability.md](../observability.md#on-call-grafana).
 - The point: changing backend, or what each backend gets, is a config change, not a code change.
 
 **Diagram for the slide:**
@@ -99,6 +99,7 @@ Key points:
 flowchart LR
     S[".NET services<br/>ILogger · Activity · Meter"] -- OTLP --> C[OTel Collector]
     R[RabbitMQ /metrics] -- scrape --> C
+    K[Keycloak] -- "scrape /metrics · OTLP traces" --> C
     C -- OTLP --> D[Aspire dashboard]
     C -- OTLP --> G["Grafana LGTM<br/>Tempo · Loki · Prometheus"]
     C -- "OTLP (filtered)" --> O["On-call Grafana<br/>lgtm-oncall"]
@@ -120,11 +121,11 @@ Key points:
 
 **Show:** [AppHost.cs](../../src/Aspire/Acheve.AppHost/AppHost.cs)
 
-- `AddContainer("lgtm", "grafana/otel-lgtm", ...)` — a full observability stack in one container, with dashboards and alerts mounted from the repo (lines 42-58). **Dashboards as code.**
-- A second LGTM, `lgtm-oncall`, with the same dashboards and alerts but only what a real team would see (lines 60-88). Skip it or give it one sentence; talk E5 owns it.
-- `AddOpenTelemetryCollector(...).WithAppForwarding()` — every app sends to the collector instead of the dashboard (lines 90-103). Note the comment on why it doesn't `WaitFor` the on-call Grafana: telemetry for the main backend must flow even if a secondary one is down.
-- `AddService` sets `service.namespace` for every service (lines 237-242).
-- `AddExternalService(...).WithHttpHealthCheck("/health")` — systems you don't own still show up with their health (lines 255-257).
+- `AddContainer("lgtm", "grafana/otel-lgtm", ...)` — a full observability stack in one container, with dashboards and alerts mounted from the repo (lines 57-73). **Dashboards as code.**
+- A second LGTM, `lgtm-oncall`, with the same dashboards and alerts but only what a real team would see (lines 75-103). Skip it or give it one sentence; talk E5 owns it.
+- `AddOpenTelemetryCollector(...).WithAppForwarding()` — every app sends to the collector instead of the dashboard (lines 105-119). Note the comment on why it doesn't `WaitFor` the on-call Grafana: telemetry for the main backend must flow even if a secondary one is down.
+- `AddService` sets `service.namespace` for every service (lines 257-262).
+- `AddExternalService(...).WithHttpHealthCheck("/health")` — systems you don't own still show up with their health (lines 275-279).
 
 **Demo 1 (3 min):** `aspire run`, open the dashboard. Show the resources graph, the console vs structured logs, and one trace of a POST to `/estimations` from [requests.http](../../requests.http) (its first request gets a token from Keycloak as `acme`). Point out that nobody wrote tracing code for that HTTP → RabbitMQ → saga path.
 
@@ -226,6 +227,7 @@ Key points:
   - **Edges and dependencies** — Is it us or them? (including each customer's notification endpoint)
   - **Chaos run** — What broke, when, and what did customers see?
   - **Service runtime** — Is one process sick?
+  - **Keycloak** — Can customers get a token?
 - **Alerts on symptoms, not causes:** case failure rate, slow cases (p95), stuck case, error-queue depth, and a customer who was never told (`Customer notification failing`). Users feel symptoms; causes are what you investigate after. Each rule links to the dashboard panel that explains it, and the **Overview** dashboard has a **Firing alerts** panel. 
 - **Overview** and **Case flow** have a **Customer** variable, so "is it everyone or just one?" is a dropdown.
 - **Case alerts are per customer:** one alert instance each, routed by the notification policy to that customer's internal on-call contact point (`oncall-acme`, ...), anything else to `oncall`. The contacts are emails that can't be delivered without SMTP, so show **Alerting > Notification policies** and the routing preview instead.

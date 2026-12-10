@@ -54,12 +54,13 @@ This is a recap. Don't teach it from zero.
 - **The silent failure:** without `AddMeter("Acheve.Estimations")` or `AddSource(...)`, your own instrumentation records nothing and nothing complains. `StartActivity` returns `null` when nobody listens, hence all the `activity?.`.
 - `UseOtlpExporter()` only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set ([Extensions.cs:95-106](../../src/Aspire/Acheve.ServiceDefaults/Extensions.cs)): the code doesn't know where telemetry goes.
 
-**OTLP and the collector**, one slide. [otel-collector.yaml](../../src/Aspire/Acheve.AppHost/otel-collector.yaml) decides who receives what.
+**OTLP and the collector**, one slide. [otel-collector.yaml](../../src/Aspire/Acheve.AppHost/otel-collector.yaml) decides who receives what, including what we didn't write: it scrapes RabbitMQ and Keycloak, and Keycloak sends its traces too.
 
 ```mermaid
 flowchart LR
     S[".NET services<br/>ILogger · Activity · Meter"] -- OTLP --> C[OTel Collector]
     R[RabbitMQ /metrics] -- scrape --> C
+    K[Keycloak] -- "scrape /metrics · OTLP traces" --> C
     C -- OTLP --> D[Aspire dashboard]
     C -- OTLP --> G["Grafana LGTM<br/>Tempo · Loki · Prometheus"]
     C -- "OTLP (filtered)" --> O["On-call Grafana"]

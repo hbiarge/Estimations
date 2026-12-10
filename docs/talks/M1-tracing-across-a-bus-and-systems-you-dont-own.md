@@ -19,6 +19,7 @@
 5. **Parent vs link.** The callback span takes the original span as its parent and links to ASP.NET Core's own request span: "part of this operation" vs "related to that one".
 6. **Naming the other side.** `peer.service` on outgoing calls, so Tempo's service graph can tell four systems on `localhost` apart.
 7. **Cheap enrichment.** Tagging `Activity.Current` (`chaos.injected`).
+8. **A third party that does join.** Keycloak, a Java server we didn't write, continues the caller's trace with configuration only ([AppHost.cs](../../src/Aspire/Acheve.AppHost/AppHost.cs)). Show it in a trace (**Recent Keycloak traces** on the **Keycloak** dashboard), rather than on the service map: the map has Keycloak, with the Api's calls and its database, but hides its busiest caller, the traffic generator.
 
 ## Demo
 

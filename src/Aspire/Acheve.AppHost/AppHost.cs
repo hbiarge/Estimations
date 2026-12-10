@@ -16,8 +16,20 @@ var messaging = builder.AddRabbitMQ(Constants.Resources.Messaging)
 
 // Identity provider for the customers: Keycloak with the "estimations" realm (src/Aspire/Acheve.AppHost/keycloak),
 // which has one service-account client per customer. The Api validates the tokens it issues.
+// It serves Prometheus metrics (logins per customer among them) on its management port, which the collector scrapes,
+// and sends its traces to the collector.
 var keycloak = builder.AddKeycloak(Constants.Resources.Keycloak, port: Constants.Identity.Port)
     .WithRealmImport("./keycloak")
+    .WithEnvironment("KC_METRICS_ENABLED", "true")
+    // A counter per user event (logins, failed logins), with the client, so each customer has its own.
+    .WithEnvironment("KC_EVENT_METRICS_USER_ENABLED", "true")
+    .WithEnvironment("KC_EVENT_METRICS_USER_TAGS", "realm,clientId")
+    .WithEnvironment("KC_HTTP_METRICS_HISTOGRAMS_ENABLED", "true")
+    .WithEnvironment("KC_TRACING_ENABLED", "true")
+    // Part of the application, so its traces also reach the on-call Grafana (see otel-collector.yaml).
+    .WithEnvironment("KC_TELEMETRY_RESOURCE_ATTRIBUTES", "service.namespace=application")
+    // Java doesn't read SSL_CERT_DIR: trust the development certificate of the collector's endpoint.
+    .WithEnvironment("KC_TRUSTSTORE_PATHS", "/usr/lib/ssl/aspire/cert.pem")
     .WithIconName("LockClosed")
     .WithDisplayOrder(620);
 
@@ -91,19 +103,23 @@ var lgtmOncall = builder.AddContainer("lgtm-oncall", "grafana/otel-lgtm", "0.41.
     .WithDisplayOrder(510);
 
 // Every application service sends its telemetry to this collector, which sends a copy to the Aspire dashboard and another to LGTM.
-// The collector also scrapes the RabbitMQ metrics and sends them to LGTM, and a filtered copy of everything to the
-// on-call Grafana.
-builder.AddOpenTelemetryCollector("otel-collector", settings => settings.CollectorTag = "0.166.0")
+// The collector also scrapes the RabbitMQ and Keycloak metrics and sends them to LGTM, and a filtered copy of
+// everything to the on-call Grafana.
+var collector = builder.AddOpenTelemetryCollector("otel-collector", settings => settings.CollectorTag = "0.166.0")
     .WithConfig(Path.Combine(builder.AppHostDirectory, "otel-collector.yaml"))
     .WithEnvironment("LGTM_OTLP_ENDPOINT", lgtm.GetEndpoint("otlp-grpc").Property(EndpointProperty.HostAndPort))
     .WithEnvironment("ONCALL_OTLP_ENDPOINT", lgtmOncall.GetEndpoint("otlp-grpc").Property(EndpointProperty.HostAndPort))
     .WithEnvironment("RABBITMQ_PROMETHEUS_ENDPOINT", messaging.GetEndpoint("prometheus").Property(EndpointProperty.HostAndPort))
+    .WithEnvironment("KEYCLOAK_METRICS_ENDPOINT", keycloak.GetEndpoint("management").Property(EndpointProperty.HostAndPort))
     .WithAppForwarding()
     .WithIconName("Filter")
     .WithDisplayOrder(500)
     // Not WaitFor(lgtmOncall): if the on-call Grafana can't start (port 3300 taken), the main telemetry must still flow.
     // The on-call exporter queues and retries until it's up.
     .WaitFor(lgtm);
+
+// Keycloak's own setting: it doesn't take the endpoint from the OTEL_EXPORTER_OTLP_ENDPOINT that Aspire sets.
+keycloak.WithEnvironment("KC_TELEMETRY_ENDPOINT", collector.GetEndpoint("grpc"));
 
 // Local folder shared by all services for Rebus data bus attachments (images and estimations).
 var storagePath = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", "..", "..", ".data"));

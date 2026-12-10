@@ -101,14 +101,14 @@ groups:
             model:
               refId: A
               instant: true
-              # Services seen in the last hour that sent nothing in the last 2 minutes, plus a failed RabbitMQ scrape.
+              # Services seen in the last hour that sent nothing in the last 2 minutes, plus a failed RabbitMQ or Keycloak scrape.
               # The tools (traffic generator, chaos monkey) and the LGTM container's own collector are not services.
               # A service running the down chaos scenario fails every request, so it counts as down too (value 2).
               expr: >-
                 (group by (service_name) (max_over_time(target_info{service_name!~"otelcol-contrib|trafficgenerator|chaosmonkey"}[1h]))
                   unless group by (service_name) (max_over_time(target_info[2m])))
                 or
-                (group by (service_name) (up{job=~"rabbitmq.*"} == 0))
+                (group by (service_name) (up{job=~"rabbitmq.*|keycloak"} == 0))
                 or
                 (group by (service_name) (chaos_scenario_active{chaos_scenario="down"} == 1) * 2)
           - refId: C

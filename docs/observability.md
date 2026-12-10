@@ -22,6 +22,7 @@ Every signal is tagged with `service.namespace`: `application`, `external` (the 
 | Every Rebus worker | Whether it is consuming (`Acheve.Consumption`) |
 | Traffic generator and chaos monkey | The customers' view of the cases (`Acheve.Traffic`) and the monkey's switches (`Acheve.ChaosMonkey`) |
 | RabbitMQ | Queue depth (ready and unacknowledged), consumers, throughput: the collector scrapes port 15692 |
+| Keycloak | Logins and failed logins per customer, HTTP, JVM and database pool metrics (the collector scrapes its management port, 9000), and its traces over OTLP |
 | Tempo | Service graph (who calls whom) and span metrics, built from the traces |
 
 The chaos, resilience and consumption metrics are explained in [runtime-faults.md](runtime-faults.md); the traffic metrics in [traffic.md](traffic.md).
@@ -81,6 +82,7 @@ Cases and messages written before the rename carry `ClientId`, not `CustomerId`.
 | **Edges and dependencies** | Is it us or them? | Service map, Api requests and rejected callbacks, calls, failures and latency per external system, for the two systems that call back, **Our calls vs callbacks** (a gap means lost or duplicated callbacks), and an **external-notifications** section with the calls, status codes and latency to each customer's fake and the cases told or not told per customer |
 | **Chaos run** | What broke, when, and what did customers see? | Chaos scenario, resilience profile and consumption of each service over time, every change marked on every chart, the monkey's steps, and next to them the customers' outcomes and the saga's outcomes. See [runtime-faults.md](runtime-faults.md#the-chaos-run-dashboard) |
 | **Service runtime** | Is one process sick? | CPU, memory, exceptions, GC, thread pool, per service |
+| **Keycloak** | Can customers get a token? | Logins and failed logins per customer, token endpoint latency, requests by status, JVM memory, database connections, recent token request traces |
 
 The external systems don't join our traces, so the dashboards name them from our side of the call: every application HttpClient tags its calls with `peer.service`, and Tempo's service graph draws the edge to that name.
 
@@ -92,7 +94,7 @@ The external systems don't join our traces, so the dashboards name them from our
 | --- | --- | --- |
 | Messages in the error queue | Any message in the Rebus `error` queue for 1 minute | critical |
 | Queue backlog | More than 50 messages waiting in one queue for 5 minutes | warning |
-| Service down | A service sent no telemetry for 2 minutes, the RabbitMQ scrape fails, or a service is in the `down` chaos scenario | critical |
+| Service down | A service sent no telemetry for 2 minutes, the RabbitMQ or Keycloak scrape fails, or a service is in the `down` chaos scenario | critical |
 | Api 5xx ratio | More than 5% of Api requests fail with 5xx for 5 minutes | warning |
 | External system failing | More than 20% of the calls to one external system fail for 5 minutes | warning |
 | Rejected callbacks | The Api refused a callback with a 4xx in the last 5 minutes | warning |

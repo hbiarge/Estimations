@@ -12,7 +12,7 @@
 
 ## Outline
 
-1. **One question per dashboard.** The six dashboards and the question each one answers.
+1. **One question per dashboard.** The seven dashboards and the question each one answers.
 2. **Symptoms vs causes.** Users feel symptoms; causes are what you investigate afterwards.
 3. **Thresholds from the design.** **Stuck case** fires at 20 minutes because the worst case ends in about 11 ([system.md](../system.md#timeouts-and-limits)).
 4. **Provisioned from the repo.** Dashboards and alert rules mounted into the container and reviewed like code.
