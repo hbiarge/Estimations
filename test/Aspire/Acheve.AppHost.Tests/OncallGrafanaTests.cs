@@ -48,7 +48,7 @@ namespace Acheve.AppHost.Tests
         private static IEnumerable<string> FileNames(string directory) =>
             Directory.EnumerateFiles(directory, "*.json").Select(x => Path.GetFileName(x)).Order(StringComparer.Ordinal);
 
-        private static string RepositoryRoot()
+        internal static string RepositoryRoot()
         {
             var directory = new DirectoryInfo(AppContext.BaseDirectory);
 
