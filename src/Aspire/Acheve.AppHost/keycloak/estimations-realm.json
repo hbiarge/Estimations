@@ -3,6 +3,8 @@
   "enabled": true,
   "sslRequired": "none",
   "accessTokenLifespan": 300,
+  "eventsEnabled": true,
+  "eventsExpiration": 604800,
   "clients": [
     {
       "clientId": "acme",

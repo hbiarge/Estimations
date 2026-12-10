@@ -66,7 +66,7 @@ The Aspire dashboard is the quickest way to look at a run. For more, open **Graf
 
 ## Starting a Saga
 
-The API requires a token from the local Keycloak (resource `keycloak`, https://identity.dev.localhost:8180, realm `estimations`), which has one client per customer: `acme`, `globex` and `initech` (secret `<name>-dev-secret`). The admin console's user and password are in the AppHost parameters (`keycloak-password`). [requests.http](requests.http) has the full flow (get a token, start a saga and query its state).
+The API requires a token from the local Keycloak (resource `keycloak`, https://identity.dev.localhost:8180, realm `estimations`), which has one client per customer: `acme`, `globex` and `initech` (secret `<name>-dev-secret`). The admin console's user and password are in the AppHost parameters (`keycloak-password`). The realm saves user events (including each client's `CLIENT_LOGIN` and `CLIENT_LOGIN_ERROR`) for 7 days, listed in the admin console under Events; they're lost when the Keycloak container is recreated. [requests.http](requests.http) has the full flow (get a token, start a saga and query its state).
 
 Do a POST call to https://api.dev.localhost:5000/estimations with this Json body
 
