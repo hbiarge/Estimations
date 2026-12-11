@@ -3,7 +3,7 @@
 Talk blueprint. Observability for developers, with .NET, OpenTelemetry, Aspire and Grafana, using the Estimations sample.
 
 - **Audience:** developers who write and ship services. Not SREs.
-- **Length:** about 60 minutes (45 talk + demos, 15 questions). Timings below are a guide.
+- **Length:** 60 minutes: 45 of talk and demos, 15 of questions.
 - **One idea to take home:** observability is how you, the developer, ask your running system questions you didn't plan for, and get answers without shipping new code.
 
 ## The story that runs through the talk
@@ -14,9 +14,27 @@ The system is a good villain for that story: one request becomes a saga with sev
 
 Every case belongs to a customer (three of them play against the system: `acme`, `globex` and `initech`, each with its own Keycloak client). That adds a second question to the ticket: *who else is affected?* It also gives the talk its best example of the metrics-versus-logs-versus-traces trade-off (section 5).
 
+## Timetable
+
+| Time | Block | Question it answers |
+| --- | --- | --- |
+| 0–4 | 1. Why should a developer care? | Why is this hard? |
+| 4–9 | 2. Instrumentation in .NET | What does .NET give us? |
+| 9–13 | 3. OpenTelemetry and OTLP | Where does the telemetry go? |
+| 13–18 | 4. Aspire, with demo 1 | What do I get from F5? |
+| 18–24 | 5. Metrics | How often, how fast, and for whom? |
+| 24–27 | 6. Logs | What happened at that moment? |
+| 27–33 | 7. Distributed traces, with demo 2 | What happened to this request? |
+| 33–42 | 8. Grafana, with demo 3 | Where did it get stuck, and why? |
+| 42–44 | 9. Best practices | What should I copy? |
+| 44–45 | 10. Wrap-up | What do I do on Monday? |
+| 45–60 | Questions | |
+
+The schedule is tight. If you're late, cut in this order: the on-call Grafana (sections 3 and 4), the exemplar carrier (section 5), `peer.service` (section 7), and the alert routing in demo 3 (step 7, but still switch back to `healthy`). Start demo 3 by minute 36.
+
 ---
 
-## 1. Why should a developer care? (5 min)
+## 1. Why should a developer care? (0–4)
 
 **Message:** you own the code in production, so you need to see what it does there. Monitoring tells you *that* something is wrong; observability helps you find out *why*, including for failures nobody predicted.
 
@@ -45,7 +63,7 @@ Key points:
 
 ---
 
-## 2. Instrumentation in .NET (8 min)
+## 2. Instrumentation in .NET (4–9)
 
 **Message:** .NET already has the instrumentation APIs built in. You don't depend on a vendor in your code; you use BCL types and plug OpenTelemetry in at startup.
 
@@ -61,19 +79,20 @@ Key points:
 - Nothing is recorded unless someone listens: a `StartActivity` with no listener returns `null` (show the `activity?.` null-conditional calls).
 - **Auto-instrumentation gets you 80%. The last 20% is your domain**, and only you can write it.
 
-**Show:** [Extensions.cs:40-93](../../src/Aspire/Acheve.ServiceDefaults/Extensions.cs) — the whole setup for every service in ~50 lines:
+**Show:** [Extensions.cs:40-96](../../src/Aspire/Acheve.ServiceDefaults/Extensions.cs) — the whole setup for every service in ~50 lines:
 
 - `builder.Logging.AddOpenTelemetry(...)` — logs.
 - `.WithMetrics(...)` — ASP.NET Core, HttpClient, runtime, Rebus, plus our own meters by name (`AddMeter("Acheve.Estimations")`).
-- `.WithTracing(...)` — our `ActivitySource` (named after the app), ASP.NET Core, HttpClient, Rebus.
-- The filter that drops `/health` and `/alive` from traces (lines 81-85): a first "noise" best practice.
-- `UseOtlpExporter()` only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (lines 95-106): the code doesn't know where telemetry goes.
+- `.WithTracing(...)` — our `ActivitySource` (named after the app), the gRPC client, ASP.NET Core, HttpClient, Rebus.
+- `AddSource("Grpc.Net.Client")` (lines 81-83) is the same lesson from a library: without it the gRPC client's span is not recorded, so the HTTP request of the Api's state query has no parent and hangs apart from the rest of its trace.
+- The filter that drops `/health` and `/alive` from traces (lines 84-88): a first "noise" best practice.
+- `UseOtlpExporter()` only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (lines 98-109): the code doesn't know where telemetry goes.
 
 **Talking point:** "If you forget `AddMeter("YourMeter")` or `AddSource("YourSource")`, your instrumentation silently records nothing." Point at the comments in [Constants.cs:40-59](../../src/Common/Acheve.Common.Shared/Constants.cs) that tie each meter name to its registration.
 
 ---
 
-## 3. OpenTelemetry and OTLP (6 min)
+## 3. OpenTelemetry and OTLP (9–13)
 
 **Message:** OpenTelemetry is the open standard for producing and shipping telemetry. Instrument once, send it anywhere.
 
@@ -108,30 +127,30 @@ flowchart LR
 
 ---
 
-## 4. Aspire: observability from F5 (5 min)
+## 4. Aspire: observability from F5 (13–18)
 
 **Message:** Aspire makes "telemetry on by default" the path of least resistance in local development.
 
 Key points:
 
-- **ServiceDefaults**: one project every service references; one `AddServiceDefaults()` call gives logs, traces, metrics, health checks and service discovery.
-- **AppHost**: describes the system in C#, now on Aspire 17 (`AddDotnetProject`). Aspire injects `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME` and friends into each process, so the services need no telemetry config. The same file starts Keycloak, so every request in the demo carries a real customer token.
+- **ServiceDefaults**: one project every service references; one `AddServiceDefaults()` call gives logs, traces, metrics, health checks and service discovery. The services add what they depend on: `/health` fails while RabbitMQ (and, in the ProcessManager and StateHolder, PostgreSQL) can't be reached, and `/alive` doesn't include them.
+- **AppHost**: describes the system in C#, now on Aspire 17 (`AddDotnetProject`), with the resources grouped by tags: Application, Tools, External and Infrastructure. Aspire injects `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME` and friends into each process, so the services need no telemetry config. The same file starts Keycloak, so every request in the demo carries a real customer token.
 - **Dashboard**: an OTLP backend in memory. Structured logs, traces and metrics with zero setup. Great for the inner loop, not for production (no persistence).
 - It isn't a lock-in: the same OTLP data goes to any backend.
 
 **Show:** [AppHost.cs](../../src/Aspire/Acheve.AppHost/AppHost.cs)
 
-- `AddContainer("lgtm", "grafana/otel-lgtm", ...)` — a full observability stack in one container, with dashboards and alerts mounted from the repo (lines 57-73). **Dashboards as code.**
-- A second LGTM, `lgtm-oncall`, with the same dashboards and alerts but only what a real team would see (lines 75-103). Skip it or give it one sentence; talk E5 owns it.
-- `AddOpenTelemetryCollector(...).WithAppForwarding()` — every app sends to the collector instead of the dashboard (lines 105-119). Note the comment on why it doesn't `WaitFor` the on-call Grafana: telemetry for the main backend must flow even if a secondary one is down.
-- `AddService` sets `service.namespace` for every service (lines 257-262).
-- `AddExternalService(...).WithHttpHealthCheck("/health")` — systems you don't own still show up with their health (lines 275-279).
+- `AddContainer("lgtm", "grafana/otel-lgtm", ...)` — a full observability stack in one container, with dashboards and alerts mounted from the repo (lines 50-69). **Dashboards as code.**
+- A second LGTM, `lgtm-oncall`, with the same dashboards and alerts but only what a real team would see (lines 71-99). Skip it or give it one sentence; talk E5 owns it.
+- `AddOpenTelemetryCollector(...).WithAppForwarding()` — every app sends to the collector instead of the dashboard (lines 101-114). Note the comment on why it doesn't `WaitFor` the on-call Grafana: telemetry for the main backend must flow even if a secondary one is down.
+- `AddService` sets `service.namespace` for every application service (lines 235-241).
+- `AddExternalService(...).WithHttpHealthCheck("/health")` — systems you don't own still show up with their health (lines 254-257).
 
-**Demo 1 (3 min):** `aspire run`, open the dashboard. Show the resources graph, the console vs structured logs, and one trace of a POST to `/estimations` from [requests.http](../../requests.http) (its first request gets a token from Keycloak as `acme`). Point out that nobody wrote tracing code for that HTTP → RabbitMQ → saga path.
+**Demo 1 (3 min):** open the application's Aspire dashboard (https://localhost:17000), with both AppHosts already running. Show the resources graph, the console vs structured logs, and one trace of a POST to `/estimations` from [requests.http](../../requests.http) (its first request gets a token from Keycloak as `acme`). Point out that nobody wrote tracing code for that HTTP → RabbitMQ → saga path.
 
 ---
 
-## 5. Metrics (8 min)
+## 5. Metrics (18–24)
 
 **Message:** metrics are numbers you can aggregate. They answer "how much, how often, how fast" for the whole system, cheaply, and they are what you alert on.
 
@@ -145,11 +164,12 @@ Key points:
 
 **Show:** [EstimationMetrics.cs](../../src/Application/Acheve.Application.ProcessManager/Handlers/EstimationMetrics.cs)
 
-- `IMeterFactory` + named meter; counters and histograms with units and descriptions (lines 25-51).
-- Custom histogram buckets for a process that takes 25 s to several minutes (line 12, lines 38-44).
-- Low-cardinality tag values as constants (`FailureReasons`, `ImageResults`, lines 125-147).
-- **Subtle one:** `StartCountersAtZero()` (lines 53-78), now one series per known customer and one for `other`. Prometheus can't see the first increment of a series that appears with value 1, so rare failures would be undercounted. Great "this is why you test your metrics" story.
-- **Same trap, metrics you don't own:** ASP.NET Core only creates an HTTP series on the first request with that route and status code, so the first rejected callback or the first 5xx reads as 0 with `increase()`. You can't pre-create those series, so the fix moves to the query: the **Rejected callbacks** and **Api 5xx ratio** rules add the whole value of series that are new in the window ([alerting.yaml:1-10](../../src/Aspire/Acheve.AppHost/grafana/provisioning/alerting.yaml), and the rules at lines 139 and 215).
+- `IMeterFactory` + named meter; counters and histograms with units and descriptions (lines 26-50).
+- Custom histogram buckets for a process that takes 25 s to several minutes (line 13, lines 38-44).
+- Low-cardinality tag values as constants (`FailureReasons`, `ImageResults`, lines 137-162).
+- A small trick for readable charts: the state and image metrics also carry `estimation.order` (10, 20, 30...). It sorts before the name as a Prometheus label, so legends follow the pipeline, not the alphabet, and it adds no series.
+- **Subtle one:** `StartCountersAtZero()` (lines 52-78), now one series per known customer and one for `other`. Prometheus can't see the first increment of a series that appears with value 1, so rare failures would be undercounted. Great "this is why you test your metrics" story.
+- **Same trap, metrics you don't own:** ASP.NET Core only creates an HTTP series on the first request with that route and status code, so the first rejected callback or the first 5xx reads as 0 with `increase()`. You can't pre-create those series, so the fix moves to the query: the **Rejected callbacks** and **Api 5xx ratio** rules add the whole value of series that are new in the window ([alerting.yaml:12-15](../../src/Aspire/Acheve.AppHost/grafana/provisioning/alerting.yaml), and the rules at lines 144 and 220).
 
 **Show: the customer label** — [CustomerLabels.cs](../../src/Common/Acheve.Common.Shared/CustomerLabels.cs). "Which customer?" is a business question worth a dimension, but customers are not a fixed set. `CustomerLabels.For` keeps the name of the customers in `Customers:Known` and records every other one as `other`, so a thousand new customers add no series. The same id is free elsewhere ([CustomerTelemetry.cs](../../src/Common/Acheve.Common.Shared/CustomerTelemetry.cs)):
 
@@ -167,7 +187,7 @@ The case duration histogram gets only `result` and `customer` (a histogram multi
 
 ---
 
-## 6. Logs (5 min)
+## 6. Logs (24–27)
 
 **Message:** logs are for detail and context. Make them structured so you can query them, and correlate them with traces so you can find them.
 
@@ -187,7 +207,7 @@ Key points:
 
 ---
 
-## 7. Distributed traces (8 min) — the heart of the talk
+## 7. Distributed traces (27–33): the heart of the talk
 
 **Message:** a trace is the story of one request across every service. Context propagation is what makes it one story instead of many.
 
@@ -208,11 +228,11 @@ Key points:
 
 **Show:** [ChaosState.cs:112](../../src/Common/Acheve.Common.Chaos/ChaosState.cs) — `Activity.Current?.SetTag("chaos.injected", kind)`. Enriching the *current* span is often the cheapest instrumentation you can add. The customer id on the Api request span and the handler spans is the same trick.
 
-**Demo 2 (3 min):** in the Aspire dashboard, open one case's trace: Api → ProcessManager → ImageDownloads → ExternalImageProcessor → (callback) → EstimationProcessor → (callback) → CallbackNotifier (which posts to that customer's own notification endpoint). Show the gap where the saga waits for a callback, the callback span joining back in, and the logs attached to each span.
+**Demo 2 (3 min):** in the Aspire dashboard, open one case's trace: Api → ProcessManager → ImageDownloads → ExternalImageProcessor → (callback) → EstimationProcessor → (callback) → CallbackNotifier (which posts to that customer's own notification endpoint). Show the gap where the saga waits for a callback, the callback span joining back in, and the logs attached to each span. Find the case by the attribute `estimation.case_number`; the traffic generator fills the list, so don't scroll for it.
 
 ---
 
-## 8. Grafana as an observability stack (8 min)
+## 8. Grafana as an observability stack (33–42)
 
 **Message:** the Aspire dashboard is for the inner loop. For history, dashboards, alerts and correlation across signals you need a real backend. Grafana LGTM is one example; the OTLP data is the same.
 
@@ -227,27 +247,27 @@ Key points:
   - **Edges and dependencies** — Is it us or them? (including each customer's notification endpoint)
   - **Chaos run** — What broke, when, and what did customers see?
   - **Service runtime** — Is one process sick?
-  - **Keycloak** — Can customers get a token?
+  - **Keycloak** — Can customers get a token? (logins and failed logins per customer, token latency, recent traces)
 - **Alerts on symptoms, not causes:** case failure rate, slow cases (p95), stuck case, error-queue depth, and a customer who was never told (`Customer notification failing`). Users feel symptoms; causes are what you investigate after. Each rule links to the dashboard panel that explains it, and the **Overview** dashboard has a **Firing alerts** panel. 
 - **Overview** and **Case flow** have a **Customer** variable, so "is it everyone or just one?" is a dropdown.
 - **Case alerts are per customer:** one alert instance each, routed by the notification policy to that customer's internal on-call contact point (`oncall-acme`, ...), anything else to `oncall`. The contacts are emails that can't be delivered without SMTP, so show **Alerting > Notification policies** and the routing preview instead.
 - Dashboards and alerts live in the repo ([grafana/](../../src/Aspire/Acheve.AppHost/grafana)) and are reviewed like code.
 
-**Demo 3 — close the ticket (6-8 min).** Before the talk: start the traffic generator. During the demo:
+**Demo 3 — close the ticket (6 min).** Before the talk: start the traffic generator. Its rate follows a 10-minute wave (50% to 150% of 20 cases per minute), so **Cases started** rises and falls on a healthy system; say so before someone asks. During the demo:
 
 1. **Overview** dashboard: all green. Success rate ~100%.
-2. In the Aspire dashboard, switch `external-imageprocess` to `lost-callbacks` (Commands menu). Or let the `chaosmonkey` do it.
+2. In the **external** AppHost's dashboard (https://localhost:17100), on `external-imageprocess`, run **Commands → Chaos: lost-callbacks**. Or let the `chaosmonkey` do it, from the application's dashboard.
 3. Wait ~1-2 minutes. **Overview**: success rate drops, case duration rises (the **Customer** variable shows all three customers hit; click an exemplar on the duration panel to open one slow case's trace). (The **Chaos run** dashboard marks the scenario change on its charts.)
 4. **Case flow**: time in `WaitingForImagesToBeAnalysed` jumps; the **Wait timeouts** panel's image-analysis line climbs (it now also has an image-download line, so say which one moves). *Where* is answered.
 5. **Edges and dependencies**, `external-imageprocess` section: our calls are accepted, but in **Our calls vs callbacks** the callbacks line drops below the calls line and **Callbacks never received** climbs. *Us or them?* Them.
-6. Pick a failed case: paste its ticket in **Case number** on Case flow → its trace in Tempo shows the analysis request and no callback, ending with the timeout; its logs in Loki tell the same story (the logs panel stays empty until you type a case number). *The ticket from the opening slide is answered.*
-7. **Alerting**: show **Wait timeouts** firing, and **Case failure rate** with one instance per customer; **Notification policies** shows each going to its own contact point. Switch the scenario back to `healthy` and watch it recover.
+6. Pick a failed case: paste its ticket in **Case number** on Case flow, and its logs in Loki show the request, the waits and the timeout (the logs panel stays empty until you type a case number). Then open its trace in **Explore > Tempo** with `{ span.estimation.case_number = "<ticket>" }`: the analysis request and no callback. *The ticket from the opening slide is answered.*
+7. **Alerting**: show **Wait timeouts** firing, and **Case failure rate** with one instance per customer; **Notification policies** shows each going to its own contact point. Switch the scenario back to **Chaos: healthy** and watch it recover.
 
 Alternatives if you want a different story: `down` on `external-imageprocess` (External system failing + Case failure rate), or stop the CallbackNotifier from the Aspire dashboard (Queue backlog, Service down, then Stuck case). See [runtime-faults.md](../runtime-faults.md).
 
 ---
 
-## 9. A handful of best practices (5 min)
+## 9. A handful of best practices (42–44)
 
 One slide each, or one slide with all of them. Each has an example in the repo.
 
@@ -256,7 +276,7 @@ One slide each, or one slide with all of them. Each has an example in the repo.
 3. **Use structured logs and IDs that mean something to the business.** Searching by case number or customer beats any grep. → `{caseNumber}` everywhere, `estimation.customer_id` through a scope.
 4. **Propagate context everywhere, and repair it where it breaks.** → `traceparent` in the signed callback URL + span links.
 5. **Follow semantic conventions and name your own attributes with a prefix.** → `peer.service`, `service.namespace`, `estimation.*`.
-6. **Telemetry must be correct too.** No double counts on retries, no invisible first increments. → `OnAck`, `StartCountersAtZero`, and the alert queries that count new HTTP series.
+6. **Telemetry must be correct too, so test it.** No double counts on retries, no invisible first increments. → `OnAck`, `StartCountersAtZero`, the alert queries that count new HTTP series, and [EstimationMetricsTests.cs](../../test/Application/Acheve.Application.ProcessManager.Tests/Handlers/EstimationMetricsTests.cs).
 7. **Cut the noise.** Don't trace health checks; pick log levels on purpose. → the `/health` filter.
 8. **Keep code vendor-neutral; route in the collector.** → `UseOtlpExporter()` + `otel-collector.yaml`, which sends a full copy to one backend and a filtered copy to another.
 9. **Dashboards answer questions; alerts fire on symptoms.** Store both as code. → `grafana/` folder.
@@ -264,7 +284,7 @@ One slide each, or one slide with all of them. Each has an example in the repo.
 
 ---
 
-## 10. Wrap-up (2 min)
+## 10. Wrap-up (44–45)
 
 - Go back to the opening ticket: metrics told us *that*, *where* and *for whom*, traces told us *which hop*, logs told us *why*.
 - Three things to do on Monday:
@@ -284,7 +304,7 @@ One slide each, or one slide with all of them. Each has an example in the repo.
 - [ ] Keycloak starts with the AppHost; run the token request of [requests.http](../../requests.http) (customer `acme`) and keep the file ready for Demo 1. The traffic generator uses its own tokens for `acme`, `globex` and `initech`.
 - [ ] Set every chaos scenario to `healthy` before going on stage, and make sure no chaos monkey strategy is running (or start the one you want).
 - [ ] Port 3300 free for the on-call Grafana, or ignore it: the main telemetry flows even if it can't start.
-- [ ] Pre-open tabs: Aspire dashboard, Grafana Overview, Case flow, Edges, Alert rules.
+- [ ] Pre-open tabs: both Aspire dashboards (ports 17000 and 17100), Grafana Overview, Case flow, Edges, Alert rules, and Explore with the Tempo data source.
 - [ ] Backup: screenshots or a short recording of Demo 3 in case the network or Docker misbehaves. The `lgtm-data` volume keeps telemetry between runs, so a rehearsal the day before also leaves history to show.
 - [ ] Bump the IDE/terminal font size and the Grafana zoom.
 
