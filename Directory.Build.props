@@ -18,4 +18,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
+<!--  <PropertyGroup>-->
+<!--    <NuGetAudit>false</NuGetAudit>-->
+<!--  </PropertyGroup>-->
+
 </Project>

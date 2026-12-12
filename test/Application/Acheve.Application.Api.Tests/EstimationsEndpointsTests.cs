@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -103,6 +105,29 @@ namespace Acheve.Application.Api.Tests
             requested.CaseNumber.ToString("D").ShouldBe(body.Token);
             requested.CallbackUrl.ShouldBe("https://acme.example/callback");
             requested.ImageUrls.ShouldBe(["https://images.example/1.png", "https://images.example/2.png"]);
+        }
+
+        // Without it a case that gets no callback can't be told by its number in the traces.
+        [Fact]
+        public async Task Puts_the_case_number_on_the_span_of_the_request()
+        {
+            var spans = new ConcurrentQueue<Activity>();
+            using var listener = new ActivityListener
+            {
+                ShouldListenTo = source => source.Name == "Microsoft.AspNetCore",
+                Sample = (ref _) => ActivitySamplingResult.AllData,
+                ActivityStarted = spans.Enqueue
+            };
+            ActivitySource.AddActivityListener(listener);
+            await using var api = await EstimationsApi.StartAsync();
+
+            using var response = await api.Client.SendAsync(
+                api.Request(HttpMethod.Post, "/estimations", "acme", NewEstimation()), Token);
+            var body = await response.Content.ReadFromJsonAsync<NewEstimationResponse>(Token);
+
+            body.ShouldNotBeNull();
+            spans.Where(span => body.Token.Equals(span.GetTagItem(CallbackTracing.CaseNumberTag)))
+                .ShouldHaveSingleItem();
         }
 
         [Fact]

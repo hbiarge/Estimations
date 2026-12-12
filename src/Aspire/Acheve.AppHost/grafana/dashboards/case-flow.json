@@ -629,6 +629,35 @@
       "id": 13,
       "gridPos": {
         "x": 0,
+        "y": 47,
+        "w": 24,
+        "h": 10
+      }
+    },
+    {
+      "type": "table",
+      "title": "Recent failed cases",
+      "description": "Cases of the selected customers that ended without an estimation. Open the trace to see why: no EstimateCase means no image could be used.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ resource.service.name = \"api\" && span.http.route = \"/estimations/\" && span.http.request.method = \"POST\" && span.estimation.customer_id =~ \"$customer\" } && { name =~ \".*NotifyEstimationFailure.*send\" } | select(span.estimation.customer_id, span.estimation.case_number)",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ],
+      "id": 14,
+      "gridPos": {
+        "x": 0,
         "y": 37,
         "w": 24,
         "h": 10

@@ -121,6 +121,9 @@ namespace Acheve.Application.Api.Features.Estimations
 
             var token = caseNumber.ToString("D");
 
+            // Finds the case's trace by its number, even when no callback ever arrives.
+            currentActivity?.SetTag(CallbackTracing.CaseNumberTag, token);
+
             if (string.IsNullOrEmpty(idempotencyKey) || !await IsKnownCase(stateHolderService, token, customerId))
             {
                 // Two copies racing past the check above are still one case: the saga ignores
