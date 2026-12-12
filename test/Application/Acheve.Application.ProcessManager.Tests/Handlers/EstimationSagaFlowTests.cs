@@ -390,6 +390,25 @@ namespace Acheve.Application.ProcessManager.Tests.Handlers
         }
 
         [Fact]
+        public async Task A_failed_case_records_its_failure_reason_on_the_current_span()
+        {
+            // Calls the handler directly: the saga fixture doesn't carry the current activity into it.
+            var saga = Sagas.Create(_bus);
+            saga.Data = new EstimationState
+            {
+                CaseNumber = _caseNumber,
+                CustomerId = "acme",
+                CallbackUrl = "http://acme.test/callback",
+                State = EstimationStates.WaitingForEstimation
+            };
+            using var activity = new System.Diagnostics.Activity("work").Start();
+
+            await saga.Handle(new UnableToEstimate { CaseNumber = _caseNumber, Error = "503" });
+
+            activity.GetTagItem("estimation.failure_reason").ShouldBe(FailureReasons.EstimationRejected);
+        }
+
+        [Fact]
         public void Estimation_rejected_by_the_external_service_notifies_an_error_to_the_client()
         {
             StartCaseWaitingForEstimation();

@@ -77,7 +77,7 @@ Cases and messages written before the rename carry `ClientId`, not `CustomerId`.
 | Dashboard | Answers | Main panels |
 | --- | --- | --- |
 | **Overview** (start here) | Is the system healthy right now? | Cases started, success rate, duration, cases running and the oldest one, error-queue depth, outcomes, firing alerts, services up or down, error logs |
-| **Case flow** | Where do cases slow down or fail? | Outcomes, failure reasons, image results, time per state, wait timeouts, recent case traces, the logs of one case (paste its ticket in **Case number**) and the warnings and errors of the selected customers |
+| **Case flow** | Where do cases slow down or fail? | Outcomes, failure reasons, image results, time per state, wait timeouts, recent case traces, recent failed cases (click **Success rate** on **Overview** to jump there), the logs of one case (paste its ticket in **Case number**) and the warnings and errors of the selected customers |
 | **Messaging** | Are messages flowing or piling up? | Error queue, messages waiting and being handled per queue, queues without consumers, redeliveries, handler duration and failures |
 | **Edges and dependencies** | Is it us or them? | Service map, Api requests and rejected callbacks, calls, failures and latency per external system, for the two systems that call back, **Our calls vs callbacks** (a gap means lost or duplicated callbacks), and an **external-notifications** section with the calls, status codes and latency to each customer's fake and the cases told or not told per customer |
 | **Chaos run** | What broke, when, and what did customers see? | Chaos scenario, resilience profile and consumption of each service over time, every change marked on every chart, the monkey's steps, and next to them the customers' outcomes and the saga's outcomes. See [runtime-faults.md](runtime-faults.md#the-chaos-run-dashboard) |
@@ -113,7 +113,7 @@ Each case is one distributed trace. `POST /estimations` returns its trace id as 
 - Inside the system the trace travels on its own: HTTP and gRPC calls send `traceparent`, and Rebus copies it into every message, including the deferred timeouts.
 - The external services don't send our trace context back, so it travels in the callback URL. The callback signature covers it, so nobody can attach a callback to someone else's trace.
 - When a callback arrives, the Api starts an `image analysis callback` or `estimation callback` span whose parent is the span that sent the request. ASP.NET Core's own request span for the callback stays in its own trace, linked from it.
-- Spans are tagged with `estimation.case_number` (and `estimation.image_id`), and the ones in the case's own handlers with `estimation.customer_id`. On the **Case flow** dashboard, paste a ticket in **Case number** to see that case's logs, or pick customers in **Customer** to see their recent traces and their warnings and errors.
+- Spans are tagged with `estimation.case_number` (and `estimation.image_id`), and the ones in the case's own handlers with `estimation.customer_id`. The saga span that fails a case has `estimation.failure_reason`, which the **Failure reason** variable of **Case flow** filters the **Recent failed cases** table by. On the **Case flow** dashboard, paste a ticket in **Case number** to see that case's logs, or pick customers in **Customer** to see their recent traces and their warnings and errors.
 
 A trace lasts as long as its case: about 25 s when healthy, up to about 11 minutes when every wait runs out.
 

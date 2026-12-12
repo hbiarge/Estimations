@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Acheve.Common.Messages;
 using Acheve.Common.Shared;
 
@@ -119,6 +120,9 @@ namespace Acheve.Application.ProcessManager.Handlers
         {
             Data.ExternalEstimationError = error;
             Data.FailureReason = failureReason;
+
+            // Lets the "Recent failed cases" table find the trace by why the case failed.
+            Activity.Current?.SetTag("estimation.failure_reason", failureReason);
 
             await ChangeState(EstimationStates.EstimationError);
 

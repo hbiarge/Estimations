@@ -50,6 +50,20 @@
           "value": ""
         },
         "description": "Paste a ticket to see its logs and traces."
+      },
+      {
+        "type": "custom",
+        "name": "failure_reason",
+        "label": "Failure reason",
+        "description": "Filters the Recent failed cases table by why the case failed.",
+        "query": "no_valid_images,estimation_rejected,estimation_timeout",
+        "multi": false,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
       }
     ]
   },
@@ -637,7 +651,7 @@
     {
       "type": "table",
       "title": "Recent failed cases",
-      "description": "Cases of the selected customers that ended without an estimation. Open the trace to see why: no EstimateCase means no image could be used.",
+      "description": "The newest cases of the selected customers that ended without an estimation. Pick a Failure reason at the top to see the rare ones, such as estimation_timeout.",
       "datasource": {
         "type": "tempo",
         "uid": "tempo"
@@ -650,7 +664,7 @@
             "uid": "tempo"
           },
           "queryType": "traceql",
-          "query": "{ resource.service.name = \"api\" && span.http.route = \"/estimations/\" && span.http.request.method = \"POST\" && span.estimation.customer_id =~ \"$customer\" } && { name =~ \".*NotifyEstimationFailure.*send\" } | select(span.estimation.customer_id, span.estimation.case_number)",
+          "query": "{ resource.service.name = \"api\" && span.http.route = \"/estimations/\" && span.http.request.method = \"POST\" && span.estimation.customer_id =~ \"$customer\" } && { span.estimation.failure_reason =~ \"$failure_reason\" } | select(span.estimation.customer_id, span.estimation.case_number, span.estimation.failure_reason)",
           "limit": 20,
           "tableType": "traces"
         }

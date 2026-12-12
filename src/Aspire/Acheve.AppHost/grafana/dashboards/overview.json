@@ -132,7 +132,7 @@
     {
       "type": "stat",
       "title": "Success rate",
-      "description": "Finished cases that got an estimation and notified the client, in the selected time range.",
+      "description": "Finished cases that got an estimation and notified the client, in the selected time range. Click the value to see the recent failed cases and open their traces.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -171,7 +171,13 @@
             ]
           },
           "noValue": "0",
-          "decimals": 1
+          "decimals": 1,
+          "links": [
+            {
+              "title": "Recent failed cases and their traces",
+              "url": "/d/estimations-case-flow?viewPanel=14&${__url_time_range}&${customer:queryparam}"
+            }
+          ]
         },
         "overrides": []
       },
