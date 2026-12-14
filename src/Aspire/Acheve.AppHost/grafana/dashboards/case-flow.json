@@ -55,14 +55,13 @@
         "type": "custom",
         "name": "failure_reason",
         "label": "Failure reason",
-        "description": "Filters the Recent failed cases table by why the case failed.",
-        "query": "no_valid_images,estimation_rejected,estimation_timeout",
+        "description": "Filters the Recent cases table by why the case failed.",
+        "query": "All : .*,Any failure : no_valid_images|estimation_rejected|estimation_timeout,no_valid_images,estimation_rejected,estimation_timeout",
         "multi": false,
-        "includeAll": true,
-        "allValue": ".*",
+        "includeAll": false,
         "current": {
           "text": "All",
-          "value": "$__all"
+          "value": ".*"
         }
       }
     ]
@@ -554,7 +553,7 @@
     {
       "type": "table",
       "title": "Recent cases",
-      "description": "The trace of each case runs from the request to the customer notification. Open one to follow the case.",
+      "description": "The latest finished cases of the selected customers: green got an estimation, red failed. Duration runs from the request to the end of the customer notification. Open the trace ID to follow the case. Pick a Failure reason at the top to see only failed cases.",
       "datasource": {
         "type": "tempo",
         "uid": "tempo"
@@ -567,17 +566,223 @@
             "uid": "tempo"
           },
           "queryType": "traceql",
-          "query": "{ resource.service.name = \"api\" && span.http.route = \"/estimations/\" && span.http.request.method = \"POST\" && span.estimation.customer_id =~ \"$customer\" } && { span.estimation.case_number != nil } | select(span.estimation.case_number)",
+          "query": "{ span.estimation.result != nil && span.estimation.customer_id =~ \"$customer\" && span.estimation.failure_reason =~ \"$failure_reason\" } | select(span.estimation.case_number, span.estimation.customer_id, span.estimation.result, span.estimation.failure_reason, span.estimation.started_at, span.estimation.duration_ms) with (most_recent=true)",
           "limit": 20,
-          "tableType": "traces"
+          "tableType": "spans"
         }
       ],
-      "id": 11,
+      "id": 14,
       "gridPos": {
         "x": 0,
         "y": 27,
-        "w": 12,
+        "w": 24,
         "h": 10
+      },
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "pattern": "^(traceIdHidden|estimation\\..*)$"
+            }
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "estimation.started_at",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "estimation.duration_ms",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "estimation.case_number": 0,
+              "estimation.customer_id": 1,
+              "estimation.result": 2,
+              "estimation.failure_reason": 3,
+              "estimation.started_at": 4,
+              "estimation.duration_ms": 5,
+              "traceIdHidden": 6
+            },
+            "renameByName": {
+              "estimation.case_number": "Case number",
+              "estimation.customer_id": "Customer",
+              "estimation.result": "Result",
+              "estimation.failure_reason": "Failure reason",
+              "estimation.started_at": "Start time",
+              "estimation.duration_ms": "Duration",
+              "traceIdHidden": "Trace ID"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Start time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Case number"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 310
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Customer"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Result"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "success": {
+                        "text": "Success",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "failure": {
+                        "text": "Failed",
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Failure reason"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "none": {
+                        "text": "-",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Start time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 180
+              },
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD HH:mm:ss"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Duration"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              },
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Trace ID"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom.viz",
+                "value": false
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open trace",
+                    "url": "/explore?schemaVersion=1&panes=%7B%22a%22%3A%7B%22datasource%22%3A%22tempo%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queryType%22%3A%22traceql%22%2C%22query%22%3A%22${__value.raw}%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22${__from}%22%2C%22to%22%3A%22${__to}%22%7D%7D%7D"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -608,9 +813,9 @@
       },
       "id": 12,
       "gridPos": {
-        "x": 12,
-        "y": 27,
-        "w": 12,
+        "x": 0,
+        "y": 37,
+        "w": 24,
         "h": 10
       }
     },
@@ -644,35 +849,6 @@
       "gridPos": {
         "x": 0,
         "y": 47,
-        "w": 24,
-        "h": 10
-      }
-    },
-    {
-      "type": "table",
-      "title": "Recent failed cases",
-      "description": "The newest cases of the selected customers that ended without an estimation. Pick a Failure reason at the top to see the rare ones, such as estimation_timeout.",
-      "datasource": {
-        "type": "tempo",
-        "uid": "tempo"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "tempo",
-            "uid": "tempo"
-          },
-          "queryType": "traceql",
-          "query": "{ resource.service.name = \"api\" && span.http.route = \"/estimations/\" && span.http.request.method = \"POST\" && span.estimation.customer_id =~ \"$customer\" } && { span.estimation.failure_reason =~ \"$failure_reason\" } | select(span.estimation.customer_id, span.estimation.case_number, span.estimation.failure_reason)",
-          "limit": 20,
-          "tableType": "traces"
-        }
-      ],
-      "id": 14,
-      "gridPos": {
-        "x": 0,
-        "y": 37,
         "w": 24,
         "h": 10
       }

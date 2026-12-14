@@ -408,6 +408,37 @@ namespace Acheve.Application.ProcessManager.Tests.Handlers
             activity.GetTagItem("estimation.failure_reason").ShouldBe(FailureReasons.EstimationRejected);
         }
 
+        [Theory]
+        [InlineData(null, "success", "none")]
+        [InlineData(FailureReasons.NoValidImages, "failure", FailureReasons.NoValidImages)]
+        public async Task A_finished_case_records_its_summary_on_the_current_span(
+            string? failureReason, string result, string recordedReason)
+        {
+            // Calls the handler directly: the saga fixture doesn't carry the current activity into it.
+            var startedAt = DateTimeOffset.UtcNow.AddSeconds(-30);
+            var saga = Sagas.Create(_bus);
+            saga.Data = new EstimationState
+            {
+                CaseNumber = _caseNumber,
+                CustomerId = "acme",
+                CallbackUrl = "http://acme.test/callback",
+                State = failureReason is null ? EstimationStates.EstimationReady : EstimationStates.EstimationError,
+                FailureReason = failureReason,
+                ExternalEstimationTicket = "estimation",
+                StartedAt = startedAt
+            };
+            using var activity = new System.Diagnostics.Activity("work").Start();
+
+            await saga.Handle(new NotificationCompleted { CaseNumber = _caseNumber, Attempt = 1 });
+
+            activity.GetTagItem("estimation.case_number").ShouldBe(_caseNumber.ToString("D"));
+            activity.GetTagItem("estimation.result").ShouldBe(result);
+            activity.GetTagItem("estimation.failure_reason").ShouldBe(recordedReason);
+            activity.GetTagItem("estimation.started_at").ShouldBe(startedAt.ToUnixTimeMilliseconds());
+            activity.GetTagItem("estimation.duration_ms")
+                .ShouldBe((long)(saga.Data.StateChangedAt - startedAt).TotalMilliseconds);
+        }
+
         [Fact]
         public void Estimation_rejected_by_the_external_service_notifies_an_error_to_the_client()
         {

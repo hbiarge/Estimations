@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Acheve.Common.Messages;
 using Acheve.Common.Shared;
 
@@ -143,6 +144,7 @@ namespace Acheve.Application.ProcessManager.Handlers
         {
             await ChangeState(finalState);
             RecordCaseFinished();
+            TagCaseSummary();
             await PublishCaseFinished();
 
             MarkAsComplete();
@@ -200,6 +202,29 @@ namespace Acheve.Application.ProcessManager.Handlers
             TimeSpan? duration = Data.StartedAt == default ? null : Data.StateChangedAt - Data.StartedAt;
 
             RecordWhenHandled(() => metrics.CaseFinished(customerId, result, finalState, failureReason, duration));
+        }
+
+        // Puts the whole outcome of the case on the current span, so the "Recent cases" table gets a row per case
+        // from a single trace query.
+        private void TagCaseSummary()
+        {
+            var activity = Activity.Current;
+
+            if (activity is null)
+            {
+                return;
+            }
+
+            activity.SetTag(CallbackTracing.CaseNumberTag, Data.CaseNumber.ToString("D"));
+            activity.SetTag("estimation.result", Data.FailureReason is null ? "success" : "failure");
+            activity.SetTag("estimation.failure_reason", Data.FailureReason ?? FailureReasons.None);
+
+            // Cases started before the saga kept its start time have neither.
+            if (Data.StartedAt != default)
+            {
+                activity.SetTag("estimation.started_at", Data.StartedAt.ToUnixTimeMilliseconds());
+                activity.SetTag("estimation.duration_ms", (long)(Data.StateChangedAt - Data.StartedAt).TotalMilliseconds);
+            }
         }
 
         // Deletes the images and their analyses. The estimation stays, so the customer can still read it from
