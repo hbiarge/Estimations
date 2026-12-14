@@ -175,7 +175,7 @@
           "links": [
             {
               "title": "Recent failed cases and their traces",
-              "url": "/d/estimations-case-flow?viewPanel=14&${__url_time_range}&${customer:queryparam}"
+              "url": "/d/estimations-case-flow?viewPanel=14&${__url_time_range}&${customer:queryparam}&var-failure_reason=no_valid_images%7Cestimation_rejected%7Cestimation_timeout"
             }
           ]
         },

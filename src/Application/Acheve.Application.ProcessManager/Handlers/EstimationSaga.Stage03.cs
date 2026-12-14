@@ -121,7 +121,7 @@ namespace Acheve.Application.ProcessManager.Handlers
             Data.ExternalEstimationError = error;
             Data.FailureReason = failureReason;
 
-            // Lets the "Recent failed cases" table find the trace by why the case failed.
+            // Marks the span where the case failed with why.
             Activity.Current?.SetTag("estimation.failure_reason", failureReason);
 
             await ChangeState(EstimationStates.EstimationError);
