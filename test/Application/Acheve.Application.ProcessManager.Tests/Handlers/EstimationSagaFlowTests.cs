@@ -425,7 +425,8 @@ namespace Acheve.Application.ProcessManager.Tests.Handlers
                 State = failureReason is null ? EstimationStates.EstimationReady : EstimationStates.EstimationError,
                 FailureReason = failureReason,
                 ExternalEstimationTicket = "estimation",
-                StartedAt = startedAt
+                StartedAt = startedAt,
+                Images = [new CaseImage { Id = 0, Url = "http://images.test/a.png", Extension = "png", DownloadError = "404" }]
             };
             using var activity = new System.Diagnostics.Activity("work").Start();
 
@@ -434,6 +435,8 @@ namespace Acheve.Application.ProcessManager.Tests.Handlers
             activity.GetTagItem("estimation.case_number").ShouldBe(_caseNumber.ToString("D"));
             activity.GetTagItem("estimation.result").ShouldBe(result);
             activity.GetTagItem("estimation.failure_reason").ShouldBe(recordedReason);
+            // An image saved before the saga kept what happened to it counts as an error of its stage.
+            activity.GetTagItem("estimation.images_problem").ShouldBe(ImageResults.DownloadError);
             activity.GetTagItem("estimation.started_at").ShouldBe(startedAt.ToUnixTimeMilliseconds());
             activity.GetTagItem("estimation.duration_ms")
                 .ShouldBe((long)(saga.Data.StateChangedAt - startedAt).TotalMilliseconds);

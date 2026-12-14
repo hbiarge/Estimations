@@ -33,7 +33,7 @@ namespace Acheve.Application.ProcessManager.Handlers
                 "estimations.cases.started", "{case}", "Cases started.");
 
             _casesFinished = meter.CreateCounter<long>(
-                "estimations.cases.finished", "{case}", "Cases finished, by result, final state and failure reason.");
+                "estimations.cases.finished", "{case}", "Cases finished, by result, final state, failure reason and images problem.");
 
             _caseDuration = meter.CreateHistogram(
                 "estimations.case.duration", "s", "Time from the request to the end of the case.",
@@ -67,11 +67,14 @@ namespace Acheve.Application.ProcessManager.Handlers
             {
                 foreach (var finalState in new[] { EstimationStates.CustomerNotified, EstimationStates.CustomerNotificationError })
                 {
-                    _casesFinished.Add(0, FinishedTags(customer, CaseResult.Success, finalState, FailureReasons.None));
-
-                    foreach (var reason in FailureReasons.Failures)
+                    foreach (var problem in ImageProblems.All)
                     {
-                        _casesFinished.Add(0, FinishedTags(customer, CaseResult.Failure, finalState, reason));
+                        _casesFinished.Add(0, FinishedTags(customer, CaseResult.Success, finalState, FailureReasons.None, problem));
+
+                        foreach (var reason in FailureReasons.Failures)
+                        {
+                            _casesFinished.Add(0, FinishedTags(customer, CaseResult.Failure, finalState, reason, problem));
+                        }
                     }
                 }
             }
@@ -81,11 +84,12 @@ namespace Acheve.Application.ProcessManager.Handlers
             _casesStarted.Add(1, new KeyValuePair<string, object?>(CustomerTag, _customers.For(customerId)));
 
         public void CaseFinished(
-            string customerId, CaseResult result, EstimationStates finalState, string failureReason, TimeSpan? duration)
+            string customerId, CaseResult result, EstimationStates finalState, string failureReason,
+            string imagesProblem, TimeSpan? duration)
         {
             var customer = _customers.For(customerId);
 
-            _casesFinished.Add(1, FinishedTags(customer, result, finalState, failureReason));
+            _casesFinished.Add(1, FinishedTags(customer, result, finalState, failureReason, imagesProblem));
 
             // Cases started before the saga kept its start time have no duration.
             // The histogram has a series per bucket, so it only gets the result and the customer.
@@ -101,11 +105,13 @@ namespace Acheve.Application.ProcessManager.Handlers
 
         private static string ResultTag(CaseResult result) => result == CaseResult.Success ? "success" : "failure";
 
-        private static TagList FinishedTags(string customer, CaseResult result, EstimationStates finalState, string failureReason) => new()
+        private static TagList FinishedTags(
+            string customer, CaseResult result, EstimationStates finalState, string failureReason, string imagesProblem) => new()
         {
             { "estimation.result", ResultTag(result) },
             { "estimation.final_state", finalState.ToString() },
             { "estimation.failure_reason", failureReason },
+            { "estimation.images_problem", imagesProblem },
             { CustomerTag, customer }
         };
 
@@ -143,6 +149,36 @@ namespace Acheve.Application.ProcessManager.Handlers
         public const string EstimationTimeout = "estimation_timeout";
 
         public static readonly string[] Failures = [NoValidImages, EstimationRejected, EstimationTimeout];
+    }
+
+    // Values of the estimation.images_problem tag: why a case lost images, as one of the ImageResults problems.
+    public static class ImageProblems
+    {
+        public const string None = "none";
+        public const string Mixed = "mixed";
+
+        public static readonly string[] All =
+        [
+            None,
+            ImageResults.DownloadError,
+            ImageResults.DownloadTimeout,
+            ImageResults.AnalysisError,
+            ImageResults.AnalysisTimeout,
+            Mixed
+        ];
+
+        // The value for a case, from the problem of each image it lost.
+        public static string For(IEnumerable<string> imageProblems)
+        {
+            var distinct = imageProblems.Distinct().ToArray();
+
+            return distinct.Length switch
+            {
+                0 => None,
+                1 => distinct[0],
+                _ => Mixed
+            };
+        }
     }
 
     // Values of the estimation.image.result tag.

@@ -48,6 +48,8 @@ How a case fails (`estimation_failure_reason`):
 
 The customer is told in every case: `CustomerNotified` means the customer was told, not that the case succeeded. `estimation_result` says `success` or `failure`.
 
+A case can lose images and still succeed. `estimation_images_problem` says why it lost them, for successes and failures alike: `download_error`, `download_timeout`, `analysis_error`, `analysis_timeout`, `mixed` (more than one of them) or `none`. A timeout means no answer reached the saga in time; a worker that gives up on its own call and reports it counts as an error.
+
 ## Resilience: how our callers treat the external systems
 
 The four calling services wrap their HttpClient in a Polly pipeline. The set of strategies is a **profile**, chosen per service and switchable at run time. It shows in `resilience_profile_active` and in the `pipeline_instance` label of the Polly events, and a warning log says `Resilience profile changed from <old> to <new>`.

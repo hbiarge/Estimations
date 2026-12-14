@@ -66,6 +66,7 @@ namespace Acheve.Application.ProcessManager.Tests.Handlers
             finished.Tags["estimation.result"].ShouldBe("success");
             finished.Tags["estimation.final_state"].ShouldBe(nameof(EstimationStates.CustomerNotified));
             finished.Tags["estimation.failure_reason"].ShouldBe(FailureReasons.None);
+            finished.Tags["estimation.images_problem"].ShouldBe(ImageProblems.None);
 
             _caseDuration.GetMeasurementSnapshot().ShouldHaveSingleItem().Value.ShouldBe(25);
 
@@ -123,7 +124,7 @@ namespace Acheve.Application.ProcessManager.Tests.Handlers
             for (var i = 0; i < 1000; i++)
             {
                 _metrics.CaseStarted($"customer-{i}");
-                _metrics.CaseFinished($"customer-{i}", CaseResult.Success, EstimationStates.CustomerNotified, FailureReasons.None, TimeSpan.FromSeconds(5));
+                _metrics.CaseFinished($"customer-{i}", CaseResult.Success, EstimationStates.CustomerNotified, FailureReasons.None, ImageProblems.None, TimeSpan.FromSeconds(5));
             }
 
             _started.GetMeasurementSnapshot().Select(x => x.Tags["estimation.customer_id"]).Distinct().Count()
@@ -159,6 +160,62 @@ namespace Acheve.Application.ProcessManager.Tests.Handlers
             RecordedImageResults().ShouldBe(
                 [ImageResults.DownloadError, ImageResults.AnalysisError],
                 ignoreOrder: true);
+        }
+
+        [Fact]
+        public void Successful_case_that_lost_an_image_records_why()
+        {
+            StartCase(imageCount: 2);
+            _sut.Deliver(new UnableToDownloadImage { CaseNumber = _caseNumber, ImageId = 1, Error = "404" });
+            FinishSuccessfully();
+
+            var finished = _finished.GetMeasurementSnapshot().ShouldHaveSingleItem();
+            finished.Tags["estimation.result"].ShouldBe("success");
+            finished.Tags["estimation.images_problem"].ShouldBe(ImageResults.DownloadError);
+        }
+
+        [Fact]
+        public void Images_lost_the_same_way_record_that_problem()
+        {
+            StartCase(imageCount: 2);
+            _sut.Deliver(new ImageDownloadTimeout { CaseNumber = _caseNumber, ImageId = 0 });
+            _sut.Deliver(new ImageDownloadTimeout { CaseNumber = _caseNumber, ImageId = 1 });
+            _sut.Deliver(new NotificationCompleted { CaseNumber = _caseNumber, Attempt = 1 });
+
+            var finished = _finished.GetMeasurementSnapshot().ShouldHaveSingleItem();
+            finished.Tags["estimation.failure_reason"].ShouldBe(FailureReasons.NoValidImages);
+            finished.Tags["estimation.images_problem"].ShouldBe(ImageResults.DownloadTimeout);
+        }
+
+        [Fact]
+        public void Images_lost_in_different_ways_record_a_mixed_problem()
+        {
+            StartCase(imageCount: 2);
+            _sut.Deliver(new UnableToDownloadImage { CaseNumber = _caseNumber, ImageId = 0, Error = "404" });
+            _sut.Deliver(ImageDownloaded(1));
+            _sut.Deliver(new UnableToAnalyseImage { CaseNumber = _caseNumber, ImageId = 1, Error = "500" });
+            _sut.Deliver(new NotificationCompleted { CaseNumber = _caseNumber, Attempt = 1 });
+
+            _finished.GetMeasurementSnapshot().ShouldHaveSingleItem()
+                .Tags["estimation.images_problem"].ShouldBe(ImageProblems.Mixed);
+        }
+
+        [Fact]
+        public void Analysis_timeout_is_told_apart_from_an_analysis_error()
+        {
+            StartCase(imageCount: 1);
+            _sut.Deliver(ImageDownloaded(0));
+            _sut.Deliver(new ImageAnalysisAccepted { CaseNumber = _caseNumber, ImageId = 0 });
+
+            for (var i = 0; i <= CaseImage.MaxAnalysisWaits; i++)
+            {
+                _sut.Deliver(new ImageAnalysisTimeout { CaseNumber = _caseNumber, ImageId = 0 });
+            }
+
+            _sut.Deliver(new NotificationCompleted { CaseNumber = _caseNumber, Attempt = 1 });
+
+            _finished.GetMeasurementSnapshot().ShouldHaveSingleItem()
+                .Tags["estimation.images_problem"].ShouldBe(ImageResults.AnalysisTimeout);
         }
 
         [Fact]
@@ -231,8 +288,11 @@ namespace Acheve.Application.ProcessManager.Tests.Handlers
 
             _ = new EstimationMetrics(_meterFactory, Sagas.Customers);
 
-            // For each of acme, globex and other: 2 final states x (success + 3 failure reasons), and a started series.
-            finished.GetMeasurementSnapshot().Count.ShouldBe(24);
+            // For each of acme, globex and other: 2 final states x (success + 3 failure reasons)
+            // x 6 image problems, and a started series.
+            finished.GetMeasurementSnapshot().Count.ShouldBe(144);
+            finished.GetMeasurementSnapshot().Select(x => x.Tags["estimation.images_problem"]).Distinct()
+                .ShouldBe(ImageProblems.All, ignoreOrder: true);
             started.GetMeasurementSnapshot().Select(x => x.Tags["estimation.customer_id"])
                 .ShouldBe(["acme", "globex", CustomerLabels.Other], ignoreOrder: true);
             started.GetMeasurementSnapshot().ShouldAllBe(x => x.Value == 0);

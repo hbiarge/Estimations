@@ -81,6 +81,7 @@ namespace Acheve.Application.ProcessManager.Handlers
 
                 // Treat the image as failed and continue with the rest of the case.
                 currentImage.AnalysisError = CaseImage.WaitTimeExceeded;
+                currentImage.Problem = ImageResults.AnalysisTimeout;
                 RecordWhenHandled(() => metrics.ImageFinished(ImageResults.AnalysisTimeout));
 
                 await VerifyIfAllImagesAnalyzed(message.CaseNumber);
@@ -140,6 +141,7 @@ namespace Acheve.Application.ProcessManager.Handlers
             }
 
             currentImage.AnalysisError = message.Error;
+            currentImage.Problem = ImageResults.AnalysisError;
             RecordWhenHandled(() => metrics.ImageFinished(ImageResults.AnalysisError));
 
             await VerifyIfAllImagesAnalyzed(message.CaseNumber);

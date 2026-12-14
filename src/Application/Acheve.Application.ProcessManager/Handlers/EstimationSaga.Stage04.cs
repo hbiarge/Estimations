@@ -199,10 +199,15 @@ namespace Acheve.Application.ProcessManager.Handlers
             var failureReason = Data.FailureReason ?? FailureReasons.None;
             var finalState = Data.State;
             var customerId = Data.CustomerId;
+            var imagesProblem = ImagesProblem();
             TimeSpan? duration = Data.StartedAt == default ? null : Data.StateChangedAt - Data.StartedAt;
 
-            RecordWhenHandled(() => metrics.CaseFinished(customerId, result, finalState, failureReason, duration));
+            RecordWhenHandled(() => metrics.CaseFinished(customerId, result, finalState, failureReason, imagesProblem, duration));
         }
+
+        // What happened to the images the case lost, whether or not it got an estimation without them.
+        private string ImagesProblem() =>
+            ImageProblems.For(Data.Images.Select(x => x.ProblemOrStageError).OfType<string>());
 
         // Puts the whole outcome of the case on the current span, so the "Recent cases" table gets a row per case
         // from a single trace query.
@@ -218,6 +223,7 @@ namespace Acheve.Application.ProcessManager.Handlers
             activity.SetTag(CallbackTracing.CaseNumberTag, Data.CaseNumber.ToString("D"));
             activity.SetTag("estimation.result", Data.FailureReason is null ? "success" : "failure");
             activity.SetTag("estimation.failure_reason", Data.FailureReason ?? FailureReasons.None);
+            activity.SetTag("estimation.images_problem", ImagesProblem());
 
             // Cases started before the saga kept its start time have neither.
             if (Data.StartedAt != default)

@@ -1,7 +1,7 @@
 {
   "uid": "estimations-case-flow",
   "title": "Estimations / Case flow",
-  "description": "Where do cases slow down or fail? Outcomes, failure reasons, image results, time per state, and one case's logs and traces.",
+  "description": "Where do cases slow down or fail? Outcomes, failure reasons, image problems and results, time per state, and one case's logs and traces.",
   "tags": [
     "estimations"
   ],
@@ -63,6 +63,19 @@
           "text": "All",
           "value": ".*"
         }
+      },
+      {
+        "type": "custom",
+        "name": "images_problem",
+        "label": "Images problem",
+        "description": "Filters the Recent cases table by what happened to the images the case lost.",
+        "query": "All : .*,Any problem : download_error|download_timeout|analysis_error|analysis_timeout|mixed,none,download_error,download_timeout,analysis_error,analysis_timeout,mixed",
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "All",
+          "value": ".*"
+        }
       }
     ]
   },
@@ -97,8 +110,8 @@
     },
     {
       "type": "bargauge",
-      "title": "Finished cases by outcome",
-      "description": "",
+      "title": "Outcomes",
+      "description": "Cases with an estimation (success) and without one (failure), whether or not the customer could be told.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -110,8 +123,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (estimation_result, estimation_final_state) (increase(estimations_cases_finished_total{estimation_customer_id=~\"$customer\"}[$__range]))",
-          "legendFormat": "{{estimation_result}} / {{estimation_final_state}}",
+          "expr": "sum by (estimation_result) (increase(estimations_cases_finished_total{estimation_customer_id=~\"$customer\"}[$__range]))",
+          "legendFormat": "{{estimation_result}}",
           "instant": true,
           "range": false
         }
@@ -149,7 +162,7 @@
       "gridPos": {
         "x": 0,
         "y": 1,
-        "w": 8,
+        "w": 4,
         "h": 8
       }
     },
@@ -205,10 +218,130 @@
       },
       "id": 3,
       "gridPos": {
-        "x": 8,
+        "x": 4,
         "y": 1,
-        "w": 8,
+        "w": 5,
         "h": 8
+      }
+    },
+    {
+      "type": "table",
+      "title": "Cases that lost images",
+      "description": "Finished cases that lost images, by what happened to them. Success: estimated without those images. Failed: most often no image was left. mixed: the images of one case failed in different ways.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (estimation_images_problem) (increase(estimations_cases_finished_total{estimation_customer_id=~\"$customer\", estimation_result=\"success\", estimation_images_problem!~\"none|\"}[$__range]))",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (estimation_images_problem) (increase(estimations_cases_finished_total{estimation_customer_id=~\"$customer\", estimation_result=\"failure\", estimation_images_problem!~\"none|\"}[$__range]))",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "id": 15,
+      "gridPos": {
+        "x": 9,
+        "y": 1,
+        "w": 6,
+        "h": 8
+      },
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "estimation_images_problem",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Time 1": true,
+              "Time 2": true
+            },
+            "indexByName": {
+              "estimation_images_problem": 0,
+              "Value #A": 1,
+              "Value #B": 2
+            },
+            "renameByName": {
+              "estimation_images_problem": "Cause",
+              "Value #A": "Success",
+              "Value #B": "Failed"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Cause",
+                "desc": false
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "short",
+          "noValue": "0",
+          "custom": {
+            "minWidth": 50
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Success"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Failed"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
       }
     },
     {
@@ -263,9 +396,67 @@
       },
       "id": 4,
       "gridPos": {
-        "x": 16,
+        "x": 15,
         "y": 1,
-        "w": 8,
+        "w": 4,
+        "h": 8
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Notification errors",
+      "description": "Finished cases whose customer could not be told the result: every notification attempt failed (CustomerNotificationError). By customer, for successful and failed cases alike.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (estimation_customer_id) (increase(estimations_cases_finished_total{estimation_customer_id=~\"$customer\", estimation_final_state=\"CustomerNotificationError\"}[$__range]))",
+          "legendFormat": "{{estimation_customer_id}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "continuous-BlPu"
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "top",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 22
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 16,
+      "gridPos": {
+        "x": 19,
+        "y": 1,
+        "w": 5,
         "h": 8
       }
     },
@@ -553,7 +744,7 @@
     {
       "type": "table",
       "title": "Recent cases",
-      "description": "The latest finished cases of the selected customers: green got an estimation, red failed. Duration runs from the request to the end of the customer notification. Open the trace ID to follow the case. Pick a Failure reason at the top to see only failed cases.",
+      "description": "The latest finished cases of the selected customers: green got an estimation, red failed. Duration runs from the request to the end of the customer notification. Open the trace ID to follow the case. Images problem says why a case lost images, even when it got an estimation. Pick a Failure reason or an Images problem at the top to narrow the list.",
       "datasource": {
         "type": "tempo",
         "uid": "tempo"
@@ -566,7 +757,7 @@
             "uid": "tempo"
           },
           "queryType": "traceql",
-          "query": "{ span.estimation.result != nil && span.estimation.customer_id =~ \"$customer\" && span.estimation.failure_reason =~ \"$failure_reason\" } | select(span.estimation.case_number, span.estimation.customer_id, span.estimation.result, span.estimation.failure_reason, span.estimation.started_at, span.estimation.duration_ms) with (most_recent=true)",
+          "query": "{ span.estimation.result != nil && span.estimation.customer_id =~ \"$customer\" && span.estimation.failure_reason =~ \"$failure_reason\" && span.estimation.images_problem =~ \"$images_problem\" } | select(span.estimation.case_number, span.estimation.customer_id, span.estimation.result, span.estimation.failure_reason, span.estimation.images_problem, span.estimation.started_at, span.estimation.duration_ms) with (most_recent=true)",
           "limit": 20,
           "tableType": "spans"
         }
@@ -610,9 +801,10 @@
               "estimation.customer_id": 1,
               "estimation.result": 2,
               "estimation.failure_reason": 3,
-              "estimation.started_at": 4,
-              "estimation.duration_ms": 5,
-              "traceIdHidden": 6
+              "estimation.images_problem": 4,
+              "estimation.started_at": 5,
+              "estimation.duration_ms": 6,
+              "traceIdHidden": 7
             },
             "renameByName": {
               "estimation.case_number": "Case number",
@@ -621,7 +813,8 @@
               "estimation.failure_reason": "Failure reason",
               "estimation.started_at": "Start time",
               "estimation.duration_ms": "Duration",
-              "traceIdHidden": "Trace ID"
+              "traceIdHidden": "Trace ID",
+              "estimation.images_problem": "Images problem"
             }
           }
         },
@@ -707,6 +900,32 @@
             "matcher": {
               "id": "byName",
               "options": "Failure reason"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "none": {
+                        "text": "-",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Images problem"
             },
             "properties": [
               {

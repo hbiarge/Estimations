@@ -7,7 +7,7 @@ Every service carries `service_name` (see [system.md](system.md)) and `service_n
 | Metric | Labels | Answers |
 | --- | --- | --- |
 | `estimations_cases_started_total` | `estimation_customer_id` (a known customer or `other`) | Traffic: cases started |
-| `estimations_cases_finished_total` | `estimation_result` (`success`, `failure`), `estimation_failure_reason` (`none`, `no_valid_images`, `estimation_rejected`, `estimation_timeout`), `estimation_final_state` (`CustomerNotified`, `CustomerNotificationError`), `estimation_customer_id` (a known customer or `other`) | How cases end, and why they fail |
+| `estimations_cases_finished_total` | `estimation_result` (`success`, `failure`), `estimation_failure_reason` (`none`, `no_valid_images`, `estimation_rejected`, `estimation_timeout`), `estimation_images_problem` (`none`, `download_error`, `download_timeout`, `analysis_error`, `analysis_timeout`, `mixed`), `estimation_final_state` (`CustomerNotified`, `CustomerNotificationError`), `estimation_customer_id` (a known customer or `other`) | How cases end, why they fail and why they lose images |
 | `estimations_images_finished_total` | `estimation_image_result` (`analysed`, `download_error`, `download_timeout`, `analysis_error`, `analysis_timeout`) | How each image ends |
 | `estimations_case_duration_seconds_*` | `estimation_result`, `estimation_customer_id`, histogram | Case duration, from start to customer notified |
 | `estimations_case_state_duration_seconds_*` | `estimation_state` (the saga states), histogram | Time spent in each state: where cases slow down |
