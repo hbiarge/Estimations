@@ -20,6 +20,10 @@ namespace Acheve.Application.ProcessManager.Handlers
 
         public string? DownloadError { get; set; }
 
+        // What happened to an image that was skipped, as an ImageResults value; null otherwise.
+        // Telemetry only: the customer gets the error text (SkipReason).
+        public string? Problem { get; set; }
+
         // An image is considered downloaded if
         // we have a ticket for the image (where the image is stored)
         // or if we couldn't download the image because an error
@@ -47,5 +51,10 @@ namespace Acheve.Application.ProcessManager.Handlers
 
         // Why the image is left out of the estimation, or null when it isn't.
         public string? SkipReason => DownloadError ?? AnalysisError;
+
+        // Problem, or the error of the stage that failed for images saved before the saga kept it.
+        public string? ProblemOrStageError =>
+            SkipReason is null ? null
+            : Problem ?? (DownloadError is null ? ImageResults.AnalysisError : ImageResults.DownloadError);
     }
 }

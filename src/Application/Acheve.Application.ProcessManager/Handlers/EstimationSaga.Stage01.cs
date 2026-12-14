@@ -101,6 +101,7 @@ namespace Acheve.Application.ProcessManager.Handlers
         private async Task FailDownload(CaseImage image, string error, string imageResult)
         {
             image.DownloadError = error;
+            image.Problem = imageResult;
             RecordWhenHandled(() => metrics.ImageFinished(imageResult));
 
             await VerifyIfAllImagesDownloaded(Data.CaseNumber);
